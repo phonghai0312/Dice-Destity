@@ -287,16 +287,21 @@ public class BattleEntity : MonoBehaviour
     {
         if (!IsEnemyEntity()) return;
 
-        if (currentHP >= FinishHimHpThreshold)
+        if (currentHP <= 0 || currentHP >= FinishHimHpThreshold)
         {
-            finishHimTriggered = false;
+            if (currentHP >= FinishHimHpThreshold)
+            {
+                finishHimTriggered = false;
+            }
+            FinishHimPopupUI.HideIfActive();
             return;
         }
 
-        if (currentHP > 0 && !finishHimTriggered)
+        if (!finishHimTriggered)
         {
             finishHimTriggered = true;
             AudioManager.ResolveInstance().PlayFinishHim();
+            FinishHimPopupUI.ShowOnActiveCanvas();
         }
     }
 
@@ -326,6 +331,10 @@ public class BattleEntity : MonoBehaviour
         if (currentHP >= FinishHimHpThreshold)
         {
             finishHimTriggered = false;
+            if (IsEnemyEntity())
+            {
+                FinishHimPopupUI.HideIfActive();
+            }
         }
 
         OnHPChanged?.Invoke(currentHP, maxHP);
@@ -528,6 +537,10 @@ public class BattleEntity : MonoBehaviour
         this.maxEnergy = snapshot.maxEnergy > 0 ? snapshot.maxEnergy : 10;
         this.nextSkillCostReduction = snapshot.nextSkillCostReduction;
         this.finishHimTriggered = this.currentHP > 0 && this.currentHP < FinishHimHpThreshold;
+        if (IsEnemyEntity() && !this.finishHimTriggered)
+        {
+            FinishHimPopupUI.HideIfActive();
+        }
 
         SyncPlayerHPToGameManager();
         NotifyAllStats();
