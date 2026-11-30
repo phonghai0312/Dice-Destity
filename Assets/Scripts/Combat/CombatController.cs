@@ -35,6 +35,7 @@ public class CombatController : MonoBehaviour
         }
 
         AudioManager.ResolveInstance().PlayCombatBgmForStage(stage, totalStages);
+        PauseMenuUI.AttachToCanvas(null);
 
         EnemyData data = (stages != null && stage - 1 < stages.Length) ? stages[stage - 1] : null;
         if (data != null)

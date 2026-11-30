@@ -17,12 +17,14 @@ public class AudioManager : MonoBehaviour
     private const string PrefSfxVol = "DD_SfxVolume";
     private const string PrefMuted = "DD_Muted";
     private const string PrefScreenShake = "DD_ScreenShake";
+    private const string PrefFullscreen = "DD_Fullscreen";
 
     public static float MasterVolume { get; private set; } = 0.85f;
     public static float BgmVolume { get; private set; } = 0.60f;
     public static float SfxVolume { get; private set; } = 0.90f;
     public static bool IsMuted { get; private set; } = false;
     public static bool IsScreenShakeEnabled { get; private set; } = true;
+    public static bool IsFullscreen { get; private set; } = true;
 
     public static event Action OnSettingsChanged;
 
@@ -99,6 +101,10 @@ public class AudioManager : MonoBehaviour
         SfxVolume = PlayerPrefs.GetFloat(PrefSfxVol, 0.90f);
         IsMuted = PlayerPrefs.GetInt(PrefMuted, 0) == 1;
         IsScreenShakeEnabled = PlayerPrefs.GetInt(PrefScreenShake, 1) == 1;
+        IsFullscreen = PlayerPrefs.GetInt(PrefFullscreen, Screen.fullScreen ? 1 : 0) == 1;
+#if !UNITY_EDITOR && !UNITY_ANDROID && !UNITY_IOS
+        Screen.fullScreen = IsFullscreen;
+#endif
     }
 
     private void SaveSettings()
@@ -108,6 +114,7 @@ public class AudioManager : MonoBehaviour
         PlayerPrefs.SetFloat(PrefSfxVol, SfxVolume);
         PlayerPrefs.SetInt(PrefMuted, IsMuted ? 1 : 0);
         PlayerPrefs.SetInt(PrefScreenShake, IsScreenShakeEnabled ? 1 : 0);
+        PlayerPrefs.SetInt(PrefFullscreen, IsFullscreen ? 1 : 0);
         PlayerPrefs.Save();
     }
 
@@ -168,6 +175,14 @@ public class AudioManager : MonoBehaviour
         OnSettingsChanged?.Invoke();
     }
 
+    public void SetFullscreen(bool fullscreen)
+    {
+        IsFullscreen = fullscreen;
+        Screen.fullScreen = fullscreen;
+        SaveSettings();
+        OnSettingsChanged?.Invoke();
+    }
+
     public void ResetToDefaults()
     {
         MasterVolume = 0.85f;
@@ -175,6 +190,10 @@ public class AudioManager : MonoBehaviour
         SfxVolume = 0.90f;
         IsMuted = false;
         IsScreenShakeEnabled = true;
+        IsFullscreen = true;
+#if !UNITY_EDITOR && !UNITY_ANDROID && !UNITY_IOS
+        Screen.fullScreen = true;
+#endif
         ApplyVolumes();
         SaveSettings();
         OnSettingsChanged?.Invoke();

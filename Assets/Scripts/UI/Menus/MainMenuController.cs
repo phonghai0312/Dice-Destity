@@ -1,10 +1,12 @@
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// MainMenuController — Tự tìm nút và wire up khi scene load, đồng thời cung cấp các handler cho cả 4 nút UI.
+/// MainMenuController — Điều phối Màn Hình Chính (MainMenu):
+/// - Tự tìm và gắn sự kiện duy nhất (chống trùng lặp persistent + runtime listener) cho 4 nút chính.
 /// </summary>
 public class MainMenuController : MonoBehaviour
 {
@@ -15,55 +17,83 @@ public class MainMenuController : MonoBehaviour
     [Header("Panels / Modals (Optional)")]
     [SerializeField] private GameObject settingsPanel;
 
+    private Canvas rootCanvas;
+
     private void Start()
     {
-        // 1. Tự tìm nút StartRunButton / NewGameButton và wire up
+        rootCanvas = FindRootCanvas();
+
+        // 1. Tự tìm nút StartRunButton / NewGameButton và wire up sạch
         GameObject startGo = FindFirstButtonObject("StartRunButton", "NewGameButton");
         if (startGo != null)
         {
-            Button btn = startGo.GetComponent<Button>();
-            if (btn != null)
-            {
-                btn.onClick.RemoveAllListeners();
-                btn.onClick.AddListener(OnNewGameClicked);
-            }
+            BindButtonSingleListener(startGo.GetComponent<Button>(), OnNewGameClicked);
         }
 
         // 2. Tự tìm CONTINUE
         GameObject contGo = FindFirstButtonObject("ContinueButton");
         if (contGo != null)
         {
-            Button btn = contGo.GetComponent<Button>();
-            if (btn != null)
-            {
-                btn.onClick.RemoveAllListeners();
-                btn.onClick.AddListener(OnContinueClicked);
-            }
+            BindButtonSingleListener(contGo.GetComponent<Button>(), OnContinueClicked);
         }
 
-        // 3. Tự tìm SETTINGS (trong MainMenu.unity nút mang sprite UI_Button_Setting đang đặt tên là CodexButton)
+        // 3. Tự tìm SETTINGS
         GameObject settingGo = FindFirstButtonObject("SettingButton", "SettingsButton", "CodexButton");
         if (settingGo != null)
         {
-            Button btn = settingGo.GetComponent<Button>();
-            if (btn != null)
-            {
-                btn.onClick.RemoveAllListeners();
-                btn.onClick.AddListener(OnSettingClicked);
-            }
+            BindButtonSingleListener(settingGo.GetComponent<Button>(), OnSettingClicked);
         }
 
-        // 4. Tự tìm QUIT / EXIT (trong MainMenu.unity đặt tên là Exitbutton chữ b thường)
+        // 4. Tự tìm QUIT / EXIT
         GameObject exitGo = FindFirstButtonObject("ExitButton", "Exitbutton", "QuitButton");
         if (exitGo != null)
         {
-            Button btn = exitGo.GetComponent<Button>();
-            if (btn != null)
-            {
-                btn.onClick.RemoveAllListeners();
-                btn.onClick.AddListener(OnExitClicked);
-            }
+            BindButtonSingleListener(exitGo.GetComponent<Button>(), OnExitClicked);
         }
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (SettingsModalUI.WasEscapeConsumedThisFrame || SettingsModalUI.IsAnyModalOpen)
+            {
+                return;
+            }
+            OnSettingClicked();
+        }
+    }
+
+    /// <summary>
+    /// Tắt toàn bộ persistent listeners có sẵn trong Inspector trước khi đăng ký runtime listener
+    /// để ngăn lỗi gọi hàm 2 lần trong cùng 1 lần nhấp chuột.
+    /// </summary>
+    private static void BindButtonSingleListener(Button btn, UnityAction action)
+    {
+        if (btn == null || action == null) return;
+
+        int persistentCount = btn.onClick.GetPersistentEventCount();
+        for (int i = 0; i < persistentCount; i++)
+        {
+            btn.onClick.SetPersistentListenerState(i, UnityEventCallState.Off);
+        }
+
+        btn.onClick.RemoveAllListeners();
+        btn.onClick.AddListener(action);
+    }
+
+    private static Canvas FindRootCanvas()
+    {
+        Canvas[] canvases = FindObjectsByType<Canvas>();
+        Canvas fallback = null;
+        for (int i = 0; i < canvases.Length; i++)
+        {
+            Canvas c = canvases[i];
+            if (c == null || !c.isActiveAndEnabled) continue;
+            if (c.isRootCanvas) return c;
+            if (fallback == null) fallback = c;
+        }
+        return fallback;
     }
 
     private static GameObject FindFirstButtonObject(params string[] names)
@@ -146,8 +176,10 @@ public class MainMenuController : MonoBehaviour
             return;
         }
 
-        Canvas canvas = FindAnyObjectByType<Canvas>();
-        SettingsModalUI.ToggleOrCreate(canvas != null ? canvas.transform : null, showCodexButton: true);
+        if (rootCanvas == null) rootCanvas = FindRootCanvas();
+        SettingsModalUI.ToggleOrCreate(
+            rootCanvas != null ? rootCanvas.transform : null,
+            SettingsModalUI.SettingsContext.MainMenu);
     }
 
     // Backward compatibility for existing OnSettingsClicked
@@ -167,136 +199,4 @@ public class MainMenuController : MonoBehaviour
 
     // Backward compatibility for existing OnQuitClicked
     public void OnQuitClicked() => OnExitClicked();
-
-    private GameObject BuildRuntimeSettingsPanel()
-    {
-        Canvas canvas = FindAnyObjectByType<Canvas>();
-        if (canvas == null) return null;
-
-        GameObject modalObj = new GameObject("SettingsModal", typeof(RectTransform), typeof(Image));
-        modalObj.transform.SetParent(canvas.transform, false);
-        modalObj.transform.SetAsLastSibling();
-
-        RectTransform modalRect = modalObj.GetComponent<RectTransform>();
-        modalRect.anchorMin = Vector2.zero;
-        modalRect.anchorMax = Vector2.one;
-        modalRect.offsetMin = Vector2.zero;
-        modalRect.offsetMax = Vector2.zero;
-
-        Image backdropImg = modalObj.GetComponent<Image>();
-        backdropImg.color = new Color(0.02f, 0.01f, 0.03f, 0.82f);
-
-        GameObject boxObj = new GameObject("DialogBox", typeof(RectTransform), typeof(Image), typeof(Outline));
-        boxObj.transform.SetParent(modalObj.transform, false);
-        RectTransform boxRect = boxObj.GetComponent<RectTransform>();
-        boxRect.anchorMin = new Vector2(0.5f, 0.5f);
-        boxRect.anchorMax = new Vector2(0.5f, 0.5f);
-        boxRect.sizeDelta = new Vector2(520f, 340f);
-        boxRect.anchoredPosition = Vector2.zero;
-
-        Image boxImg = boxObj.GetComponent<Image>();
-        boxImg.color = new Color(0.11f, 0.08f, 0.14f, 0.98f);
-
-        Outline outline = boxObj.GetComponent<Outline>();
-        outline.effectColor = new Color(0.85f, 0.68f, 0.28f, 0.9f);
-        outline.effectDistance = new Vector2(2f, -2f);
-
-        // Title
-        GameObject titleObj = new GameObject("TitleText", typeof(RectTransform), typeof(TextMeshProUGUI));
-        titleObj.transform.SetParent(boxObj.transform, false);
-        RectTransform titleRect = titleObj.GetComponent<RectTransform>();
-        titleRect.anchorMin = new Vector2(0.5f, 1f);
-        titleRect.anchorMax = new Vector2(0.5f, 1f);
-        titleRect.sizeDelta = new Vector2(460f, 60f);
-        titleRect.anchoredPosition = new Vector2(0f, -45f);
-
-        TextMeshProUGUI titleTmp = titleObj.GetComponent<TextMeshProUGUI>();
-        titleTmp.text = "SETTINGS";
-        titleTmp.fontSize = 32f;
-        titleTmp.fontStyle = FontStyles.Bold;
-        titleTmp.alignment = TextAlignmentOptions.Center;
-        titleTmp.color = new Color(0.95f, 0.78f, 0.35f, 1f);
-
-        // Info text
-        GameObject infoObj = new GameObject("InfoText", typeof(RectTransform), typeof(TextMeshProUGUI));
-        infoObj.transform.SetParent(boxObj.transform, false);
-        RectTransform infoRect = infoObj.GetComponent<RectTransform>();
-        infoRect.anchorMin = new Vector2(0.5f, 0.5f);
-        infoRect.anchorMax = new Vector2(0.5f, 0.5f);
-        infoRect.sizeDelta = new Vector2(440f, 120f);
-        infoRect.anchoredPosition = new Vector2(0f, 10f);
-
-        TextMeshProUGUI infoTmp = infoObj.GetComponent<TextMeshProUGUI>();
-        infoTmp.text = "DICE & DESTINY — Dark Fantasy Roguelike\n\n• Drag rolled dice onto Hero (Shield) or Enemy (Attack/Poison)\n• Upgrade your 6-sided die in The Forge after each victory";
-        infoTmp.fontSize = 18f;
-        infoTmp.alignment = TextAlignmentOptions.Center;
-        infoTmp.color = new Color(0.88f, 0.85f, 0.8f, 1f);
-
-        // Codex Button (Mở Bách Khoa 13 Mặt Xúc Xắc & Kỹ Năng)
-        GameObject codexBtnObj = new GameObject("OpenCodexButton", typeof(RectTransform), typeof(Image), typeof(Button));
-        codexBtnObj.transform.SetParent(boxObj.transform, false);
-        RectTransform codexRect = codexBtnObj.GetComponent<RectTransform>();
-        codexRect.anchorMin = new Vector2(0.5f, 0f);
-        codexRect.anchorMax = new Vector2(0.5f, 0f);
-        codexRect.sizeDelta = new Vector2(230f, 52f);
-        codexRect.anchoredPosition = new Vector2(-115f, 45f);
-
-        Image codexImg = codexBtnObj.GetComponent<Image>();
-        codexImg.color = new Color(0.14f, 0.28f, 0.48f, 1f);
-
-        Button codexBtn = codexBtnObj.GetComponent<Button>();
-        codexBtn.onClick.AddListener(() =>
-        {
-            modalObj.SetActive(false);
-            DiceCodexModalUI.ToggleOrCreate(canvas.transform);
-        });
-
-        GameObject codexTxtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-        codexTxtObj.transform.SetParent(codexBtnObj.transform, false);
-        RectTransform codexTxtRect = codexTxtObj.GetComponent<RectTransform>();
-        codexTxtRect.anchorMin = Vector2.zero;
-        codexTxtRect.anchorMax = Vector2.one;
-        codexTxtRect.offsetMin = Vector2.zero;
-        codexTxtRect.offsetMax = Vector2.zero;
-
-        TextMeshProUGUI codexTmp = codexTxtObj.GetComponent<TextMeshProUGUI>();
-        codexTmp.text = "📖 BÁCH KHOA (13 MẶT)";
-        codexTmp.fontSize = 16.5f;
-        codexTmp.fontStyle = FontStyles.Bold;
-        codexTmp.alignment = TextAlignmentOptions.Center;
-        codexTmp.color = Color.white;
-
-        // Close Button
-        GameObject closeBtnObj = new GameObject("CloseSettingsButton", typeof(RectTransform), typeof(Image), typeof(Button));
-        closeBtnObj.transform.SetParent(boxObj.transform, false);
-        RectTransform closeRect = closeBtnObj.GetComponent<RectTransform>();
-        closeRect.anchorMin = new Vector2(0.5f, 0f);
-        closeRect.anchorMax = new Vector2(0.5f, 0f);
-        closeRect.sizeDelta = new Vector2(180f, 52f);
-        closeRect.anchoredPosition = new Vector2(115f, 45f);
-
-        Image closeImg = closeBtnObj.GetComponent<Image>();
-        closeImg.color = new Color(0.55f, 0.16f, 0.16f, 1f);
-
-        Button closeBtn = closeBtnObj.GetComponent<Button>();
-        closeBtn.onClick.AddListener(() => modalObj.SetActive(false));
-
-        GameObject closeTxtObj = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-        closeTxtObj.transform.SetParent(closeBtnObj.transform, false);
-        RectTransform closeTxtRect = closeTxtObj.GetComponent<RectTransform>();
-        closeTxtRect.anchorMin = Vector2.zero;
-        closeTxtRect.anchorMax = Vector2.one;
-        closeTxtRect.offsetMin = Vector2.zero;
-        closeTxtRect.offsetMax = Vector2.zero;
-
-        TextMeshProUGUI closeTmp = closeTxtObj.GetComponent<TextMeshProUGUI>();
-        closeTmp.text = "CLOSE";
-        closeTmp.fontSize = 20f;
-        closeTmp.fontStyle = FontStyles.Bold;
-        closeTmp.alignment = TextAlignmentOptions.Center;
-        closeTmp.color = Color.white;
-
-        modalObj.SetActive(false);
-        return modalObj;
-    }
 }

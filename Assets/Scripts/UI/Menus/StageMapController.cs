@@ -571,62 +571,77 @@ public class StageMapController : MonoBehaviour
             topBar.transform,
             "MapMainTitle",
             "BẢN ĐỒ HÀNH TRÌNH — VÙNG ĐẤT NGUYỀN RỦA",
-            new Vector2(-607f, -27f),
-            new Vector2(650f, 32f),
-            18.5f,
+            new Vector2(-610f, -27f),
+            new Vector2(640f, 32f),
+            18f,
             new Color(0.92f, 0.88f, 0.78f, 1f),
             align: 513); // MiddleLeft
 
         // --- CỤM ĐIỀU KHIỂN BÊN PHẢI ---
-        // 1. Nút Menu ở góc ngoài cùng bên phải
+        // 1. Nút Menu Chính ở góc ngoài cùng bên phải
         Button menuBtn = CreateStyledButton(
             topBar.transform,
             "MainMenuButton",
-            "☰ MENU",
-            new Vector2(874.5f, -27f),
-            new Vector2(115f, 36f),
-            new Color(0.10f, 0.09f, 0.14f, 0.96f),
-            new Color(0.55f, 0.45f, 0.30f, 0.85f),
-            new Color(0.92f, 0.88f, 0.80f, 1f),
-            14f);
+            "MENU CHÍNH",
+            new Vector2(870f, -27f),
+            new Vector2(128f, 36f),
+            new Color(0.14f, 0.10f, 0.14f, 0.96f),
+            new Color(0.68f, 0.45f, 0.32f, 0.85f),
+            new Color(0.94f, 0.88f, 0.80f, 1f),
+            13.5f);
         menuBtn.onClick.AddListener(OnMainMenuClicked);
 
-        // 2. Nút Bách Khoa
+        // 2. Nút Cài Đặt [ESC] (mở trực tiếp SettingsModalUI ngay trên Bản Đồ)
+        Button settingsBtn = CreateStyledButton(
+            topBar.transform,
+            "MapSettingsButton",
+            "  CÀI ĐẶT [ESC]",
+            new Vector2(716f, -27f),
+            new Vector2(160f, 36f),
+            new Color(0.18f, 0.14f, 0.28f, 0.96f),
+            new Color(0.92f, 0.74f, 0.28f, 0.92f),
+            new Color(0.98f, 0.92f, 0.78f, 1f),
+            13.5f);
+        SettingsModalUI.AttachGearIconToButton(settingsBtn, new Color(0.98f, 0.82f, 0.34f, 1f), 16f, 13f);
+        settingsBtn.onClick.AddListener(OnSettingsClicked);
+
+        // 3. Nút Bách Khoa
         Button codexBtn = CreateStyledButton(
             topBar.transform,
             "MapCodexButton",
-            "📖 BÁCH KHOA",
-            new Vector2(732.5f, -27f),
-            new Vector2(145f, 36f),
-            new Color(0.10f, 0.09f, 0.14f, 0.96f),
-            new Color(0.55f, 0.45f, 0.30f, 0.85f),
-            new Color(0.92f, 0.88f, 0.80f, 1f),
-            14f);
+            "BÁCH KHOA",
+            new Vector2(556f, -27f),
+            new Vector2(140f, 36f),
+            new Color(0.10f, 0.16f, 0.28f, 0.96f),
+            new Color(0.42f, 0.76f, 0.98f, 0.85f),
+            new Color(0.92f, 0.92f, 0.96f, 1f),
+            13.5f);
         codexBtn.onClick.AddListener(() =>
         {
+            AudioManager.ResolveInstance().PlayButtonClick();
             if (rootCanvas != null) DiceCodexModalUI.ToggleOrCreate(rootCanvas.transform);
         });
 
-        // 3. Nút Lượt Rèn
+        // 4. Nút Lượt Rèn
         Button forgeHeaderBtn = CreateStyledButton(
             topBar.transform,
             "HeaderForgeButton",
             "⚔ LƯỢT RÈN",
-            new Vector2(580.5f, -27f),
-            new Vector2(135f, 36f),
+            new Vector2(408f, -27f),
+            new Vector2(136f, 36f),
             new Color(0.24f, 0.16f, 0.06f, 0.98f),
             new Color(0.85f, 0.65f, 0.25f, 0.9f),
             new Color(1f, 0.90f, 0.55f, 1f),
-            14f);
+            13.5f);
         forgeHeaderBtn.onClick.AddListener(OnOpenForgeClicked);
         forgeHeaderButtonLabel = forgeHeaderBtn.GetComponentInChildren(tmpType);
 
-        // 4. Huy hiệu Máu Hiệp Sĩ (Xanh lá)
+        // 5. Huy hiệu Máu Hiệp Sĩ (Xanh lá)
         GameObject hpBox = CreatePillPanel(
             topBar.transform,
             "HeroHPHeaderBox",
-            new Vector2(392f, -27f),
-            new Vector2(210f, 36f),
+            new Vector2(228f, -27f),
+            new Vector2(204f, 36f),
             new Color(0.08f, 0.24f, 0.14f, 0.96f),
             new Color(0.25f, 0.85f, 0.45f, 0.85f));
 
@@ -635,8 +650,8 @@ public class StageMapController : MonoBehaviour
             "HPStatusText",
             "♥ HP HIỆP SĨ: 70/70",
             Vector2.zero,
-            new Vector2(200f, 32f),
-            14.5f,
+            new Vector2(196f, 32f),
+            14f,
             new Color(0.65f, 1f, 0.75f, 1f));
     }
 
@@ -1082,9 +1097,19 @@ public class StageMapController : MonoBehaviour
         }
     }
 
+    public void OnSettingsClicked()
+    {
+        if (isTransitioningScene) return;
+        AudioManager.ResolveInstance().PlayButtonClick();
+        SettingsModalUI.ToggleOrCreate(
+            rootCanvas != null ? rootCanvas.transform : null,
+            SettingsModalUI.SettingsContext.StageMap);
+    }
+
     public void OnMainMenuClicked()
     {
         if (isHeroMoving || isTransitioningScene) return;
+        AudioManager.ResolveInstance().PlayButtonClick();
         isTransitioningScene = true;
 
         if (GameManager.Instance != null)
@@ -1283,6 +1308,16 @@ public class StageMapController : MonoBehaviour
 
     private void HandleKeyboardShortcuts()
     {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (!SettingsModalUI.WasEscapeConsumedThisFrame && !SettingsModalUI.IsAnyModalOpen)
+            {
+                OnSettingsClicked();
+            }
+            return;
+        }
+
+        if (SettingsModalUI.IsAnyModalOpen) return;
         if (isHeroMoving || isTransitioningScene) return;
 
         if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))

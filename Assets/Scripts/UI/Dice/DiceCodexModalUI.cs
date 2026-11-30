@@ -56,6 +56,16 @@ public class DiceCodexModalUI : MonoBehaviour
         return codex;
     }
 
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            SettingsModalUI.MarkEscapeConsumed();
+            AudioManager.ResolveInstance().PlayButtonClick();
+            gameObject.SetActive(false);
+        }
+    }
+
     private void BuildCodexHierarchy()
     {
         modalRoot = gameObject;

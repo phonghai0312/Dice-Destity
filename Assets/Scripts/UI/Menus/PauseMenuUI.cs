@@ -4,13 +4,15 @@ using UnityEngine.SceneManagement;
 using TMPro;
 
 /// <summary>
-/// PauseMenuUI — Menu Tạm Dừng (Pause Modal) & Thanh Nút Truy Cập Nhanh (Bách Khoa Xúc Xắc / Tạm Dừng)
-/// ở góc phải trên màn hình cho CombatScene, StageMap và TheForge. Hỗ trợ phím tắt [ESC].
+/// PauseMenuUI — Menu Tạm Dừng (Pause Modal) & Thanh Nút Truy Cập Nhanh (Bách Khoa / Cài Đặt / Menu [ESC])
+/// ở góc phải trên màn hình cho CombatScene. Hỗ trợ phím tắt [ESC] đồng bộ với SettingsModalUI.
 /// </summary>
 public class PauseMenuUI : MonoBehaviour
 {
     private GameObject pauseModalObject;
     private Transform canvasTransform;
+
+    public bool IsPauseModalOpen => pauseModalObject != null && pauseModalObject.activeInHierarchy;
 
     public static PauseMenuUI AttachToCanvas(Transform parentCanvas)
     {
@@ -43,6 +45,19 @@ public class PauseMenuUI : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            if (SettingsModalUI.WasEscapeConsumedThisFrame) return;
+
+            // Nếu cửa sổ Settings hoặc Codex đang mở thì nhường quyền đóng cho các cửa sổ đó trước
+            if (canvasTransform != null)
+            {
+                SettingsModalUI openSettings = canvasTransform.GetComponentInChildren<SettingsModalUI>(false);
+                if (openSettings != null && openSettings.gameObject.activeInHierarchy) return;
+
+                DiceCodexModalUI openCodex = canvasTransform.GetComponentInChildren<DiceCodexModalUI>(false);
+                if (openCodex != null && openCodex.gameObject.activeInHierarchy) return;
+            }
+
+            AudioManager.ResolveInstance().PlayButtonClick();
             TogglePauseModal();
         }
     }
@@ -67,42 +82,68 @@ public class PauseMenuUI : MonoBehaviour
         }
     }
 
+    public void OpenSettingsDirect()
+    {
+        AudioManager.ResolveInstance().PlayButtonClick();
+        if (pauseModalObject != null) pauseModalObject.SetActive(false);
+        SettingsModalUI.ToggleOrCreate(canvasTransform, SettingsModalUI.SettingsContext.Combat);
+    }
+
     public void OpenCodex()
     {
+        AudioManager.ResolveInstance().PlayButtonClick();
         if (pauseModalObject != null) pauseModalObject.SetActive(false);
         DiceCodexModalUI.ToggleOrCreate(canvasTransform);
     }
 
     private void BuildTopRightQuickButtons()
     {
-        // Nút mở Bách Khoa Xúc Xắc (Codex)
+        // 1. Nút mở Bách Khoa Xúc Xắc (Codex)
         Button codexBtn = CreateButton(
             transform,
             "QuickCodexButton",
-            "BÁCH KHOA (13 MẶT)",
-            new Vector2(610f, 498f),
-            new Vector2(215f, 38f),
+            "BÁCH KHOA",
+            new Vector2(510f, 498f),
+            new Vector2(156f, 38f),
             new Color(0.12f, 0.22f, 0.38f, 0.94f),
             new Color(0.38f, 0.78f, 1f, 0.85f),
             13.5f);
         codexBtn.onClick.AddListener(OpenCodex);
 
-        // Nút Menu / Pause [ESC]
+        // 2. Nút mở trực tiếp Cài Đặt (Settings) ngay trong trận
+        Button settingsBtn = CreateButton(
+            transform,
+            "QuickSettingsButton",
+            "CÀI ĐẶT",
+            new Vector2(676f, 498f),
+            new Vector2(152f, 38f),
+            new Color(0.20f, 0.15f, 0.32f, 0.95f),
+            new Color(0.92f, 0.74f, 0.28f, 0.90f),
+            13.5f,
+            leftTextPadding: 18f);
+        SettingsModalUI.AttachGearIconToButton(settingsBtn, new Color(0.98f, 0.82f, 0.34f, 1f), 17f, 14f);
+        settingsBtn.onClick.AddListener(OpenSettingsDirect);
+
+        // 3. Nút Menu Tạm Dừng [ESC]
         Button pauseBtn = CreateButton(
             transform,
             "QuickPauseButton",
             "MENU [ESC]",
-            new Vector2(810f, 498f),
-            new Vector2(150f, 38f),
+            new Vector2(842f, 498f),
+            new Vector2(156f, 38f),
             new Color(0.16f, 0.14f, 0.24f, 0.94f),
             new Color(0.85f, 0.68f, 0.25f, 0.85f),
             13.5f);
-        pauseBtn.onClick.AddListener(TogglePauseModal);
+        pauseBtn.onClick.AddListener(() =>
+        {
+            AudioManager.ResolveInstance().PlayButtonClick();
+            TogglePauseModal();
+        });
     }
 
     private void BuildPauseModal()
     {
-        pauseModalObject = new GameObject("PauseModalOverlay", typeof(RectTransform), typeof(Image));
+        pauseModalObject = new GameObject("PauseModalOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
         pauseModalObject.transform.SetParent(transform, false);
         RectTransform rt = pauseModalObject.GetComponent<RectTransform>();
         rt.anchorMin = Vector2.zero;
@@ -112,7 +153,15 @@ public class PauseMenuUI : MonoBehaviour
 
         pauseModalObject.GetComponent<Image>().color = new Color(0.02f, 0.02f, 0.05f, 0.82f);
 
-        GameObject box = new GameObject("PauseDialog", typeof(RectTransform), typeof(Image), typeof(Outline));
+        Button overlayCloseBtn = pauseModalObject.GetComponent<Button>();
+        overlayCloseBtn.transition = Selectable.Transition.None;
+        overlayCloseBtn.onClick.AddListener(() =>
+        {
+            AudioManager.ResolveInstance().PlayButtonClick();
+            pauseModalObject.SetActive(false);
+        });
+
+        GameObject box = new GameObject("PauseDialog", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
         box.transform.SetParent(pauseModalObject.transform, false);
         RectTransform boxRt = box.GetComponent<RectTransform>();
         boxRt.anchorMin = new Vector2(0.5f, 0.5f);
@@ -121,6 +170,9 @@ public class PauseMenuUI : MonoBehaviour
         boxRt.anchoredPosition = Vector2.zero;
 
         box.GetComponent<Image>().color = new Color(0.08f, 0.07f, 0.13f, 0.98f);
+        Button boxBlockBtn = box.GetComponent<Button>();
+        boxBlockBtn.transition = Selectable.Transition.None;
+
         Outline ol = box.GetComponent<Outline>();
         ol.effectColor = new Color(0.92f, 0.75f, 0.25f, 0.95f);
         ol.effectDistance = new Vector2(2f, -2f);
@@ -131,22 +183,23 @@ public class PauseMenuUI : MonoBehaviour
         tRt.anchoredPosition = new Vector2(0f, 195f);
         tRt.sizeDelta = new Vector2(440f, 44f);
         TextMeshProUGUI tTmp = titleGo.GetComponent<TextMeshProUGUI>();
-        tTmp.text = "⚙ TẠM DỪNG TRÒ CHƠI";
+        tTmp.text = "TẠM DỪNG TRÒ CHƠI";
         tTmp.fontSize = 26f;
         tTmp.fontStyle = FontStyles.Bold;
         tTmp.alignment = TextAlignmentOptions.Center;
         tTmp.color = new Color(1f, 0.86f, 0.32f, 1f);
+        tTmp.raycastTarget = false;
 
         // 1. Tiếp tục
         Button resumeBtn = CreateButton(
             box.transform,
             "ResumeButton",
-            "▶ TIẾP TỤC CHIẾN ĐẤU [ESC]",
+            "TIẾP TỤC CHIẾN ĐẤU [ESC]",
             new Vector2(0f, 120f),
-            new Vector2(360f, 48f),
+            new Vector2(380f, 48f),
             new Color(0.14f, 0.38f, 0.24f, 0.98f),
             new Color(0.35f, 0.92f, 0.58f, 0.9f),
-            16f);
+            15.5f);
         resumeBtn.onClick.AddListener(() =>
         {
             AudioManager.ResolveInstance().PlayButtonClick();
@@ -157,34 +210,27 @@ public class PauseMenuUI : MonoBehaviour
         Button settingsBtn = CreateButton(
             box.transform,
             "SettingsInPauseButton",
-            "⚙ CÀI ĐẶT ÂM THANH & GAME",
+            "CÀI ĐẶT ÂM THANH & HIỂN THỊ",
             new Vector2(0f, 56f),
-            new Vector2(360f, 48f),
+            new Vector2(380f, 48f),
             new Color(0.24f, 0.18f, 0.38f, 0.98f),
-            new Color(0.76f, 0.58f, 0.98f, 0.9f),
-            15f);
-        settingsBtn.onClick.AddListener(() =>
-        {
-            AudioManager.ResolveInstance().PlayButtonClick();
-            pauseModalObject.SetActive(false);
-            SettingsModalUI.ToggleOrCreate(canvasTransform, showCodexButton: false);
-        });
+            new Color(0.88f, 0.72f, 0.30f, 0.92f),
+            15f,
+            leftTextPadding: 18f);
+        SettingsModalUI.AttachGearIconToButton(settingsBtn, new Color(0.98f, 0.82f, 0.34f, 1f), 19f, 18f);
+        settingsBtn.onClick.AddListener(OpenSettingsDirect);
 
         // 3. Xem Bách Khoa Xúc Xắc & Túi Đồ
         Button codexBtn = CreateButton(
             box.transform,
             "CodexInPauseButton",
-            "BÁCH KHOA 13 MẶT XÚC XẮC & TÚI ĐỒ",
+            "BÁCH KHOA 13 MẶT & TÚI XÚC XẮC",
             new Vector2(0f, -8f),
-            new Vector2(360f, 48f),
+            new Vector2(380f, 48f),
             new Color(0.14f, 0.26f, 0.46f, 0.98f),
             new Color(0.38f, 0.78f, 1f, 0.9f),
             15f);
-        codexBtn.onClick.AddListener(() =>
-        {
-            AudioManager.ResolveInstance().PlayButtonClick();
-            OpenCodex();
-        });
+        codexBtn.onClick.AddListener(OpenCodex);
 
         // 4. Chơi lại từ đầu (Restart Run)
         Button restartBtn = CreateButton(
@@ -192,7 +238,7 @@ public class PauseMenuUI : MonoBehaviour
             "RestartRunButton",
             "CHƠI LẠI HÀNH TRÌNH MỚI (ẢI 1)",
             new Vector2(0f, -72f),
-            new Vector2(360f, 48f),
+            new Vector2(380f, 48f),
             new Color(0.48f, 0.26f, 0.08f, 0.98f),
             new Color(1f, 0.78f, 0.25f, 0.9f),
             15f);
@@ -209,9 +255,9 @@ public class PauseMenuUI : MonoBehaviour
         Button mainMenuBtn = CreateButton(
             box.transform,
             "ReturnMainMenuButton",
-            "VỀ MENU CHÍNH (MAIN MENU)",
+            "VỀ MÀN HÌNH CHÍNH (MAIN MENU)",
             new Vector2(0f, -136f),
-            new Vector2(360f, 48f),
+            new Vector2(380f, 48f),
             new Color(0.52f, 0.14f, 0.16f, 0.98f),
             new Color(1f, 0.45f, 0.45f, 0.9f),
             15f);
@@ -235,7 +281,8 @@ public class PauseMenuUI : MonoBehaviour
         Vector2 size,
         Color bgColor,
         Color borderColor,
-        float fontSize)
+        float fontSize,
+        float leftTextPadding = 0f)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
         go.transform.SetParent(parent, false);
@@ -258,7 +305,7 @@ public class PauseMenuUI : MonoBehaviour
         RectTransform txtRt = txtGo.GetComponent<RectTransform>();
         txtRt.anchorMin = Vector2.zero;
         txtRt.anchorMax = Vector2.one;
-        txtRt.offsetMin = new Vector2(6f, 2f);
+        txtRt.offsetMin = new Vector2(6f + leftTextPadding, 2f);
         txtRt.offsetMax = new Vector2(-6f, -2f);
 
         TextMeshProUGUI tmp = txtGo.GetComponent<TextMeshProUGUI>();
@@ -272,4 +319,3 @@ public class PauseMenuUI : MonoBehaviour
         return btn;
     }
 }
-

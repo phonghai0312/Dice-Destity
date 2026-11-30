@@ -190,6 +190,8 @@ public class SimpleCombatManager : MonoBehaviour
 
     private void Update()
     {
+        if (SettingsModalUI.IsAnyModalOpen) return;
+
         // Phím tắt trong pha PlayerAction: Z = Undo, 1 = Skill Thường, 2 = Skill Tối Thượng
         if (!isAnimating && !combatEnded && currentPhase == CombatPhase.PlayerAction)
         {

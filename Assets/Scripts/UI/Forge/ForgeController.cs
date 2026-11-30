@@ -120,6 +120,20 @@ public class ForgeController : MonoBehaviour
         StartCoroutine(InitLayoutRoutine());
     }
 
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (!SettingsModalUI.WasEscapeConsumedThisFrame && !SettingsModalUI.IsAnyModalOpen)
+            {
+                AudioManager.ResolveInstance().PlayButtonClick();
+                SettingsModalUI.ToggleOrCreate(
+                    rootCanvas != null ? rootCanvas.transform : null,
+                    SettingsModalUI.SettingsContext.Forge);
+            }
+        }
+    }
+
     private IEnumerator InitLayoutRoutine()
     {
         yield return null;
@@ -216,6 +230,37 @@ public class ForgeController : MonoBehaviour
         TextMeshProUGUI bLabel = CreateTMP(backBtnGo.transform, "Label", Vector2.zero, new Vector2(210f, 40f), 15f, new Color(1f, 0.88f, 0.45f, 1f));
         bLabel.text = "<- VỀ BẢN ĐỒ ẢI";
         bLabel.fontStyle = FontStyles.Bold;
+
+        // Nút Cài Đặt [ESC] (Góc trên bên phải Lò Rèn)
+        GameObject setBtnGo = new GameObject("ForgeSettingsButton", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
+        setBtnGo.transform.SetParent(parent, false);
+        RectTransform setRt = setBtnGo.GetComponent<RectTransform>();
+        setRt.anchorMin = new Vector2(1f, 1f);
+        setRt.anchorMax = new Vector2(1f, 1f);
+        setRt.pivot = new Vector2(1f, 1f);
+        setRt.anchoredPosition = new Vector2(-35f, -22f);
+        setRt.sizeDelta = new Vector2(185f, 46f);
+
+        Image setImg = setBtnGo.GetComponent<Image>();
+        setImg.color = new Color(0.16f, 0.13f, 0.26f, 0.98f);
+        Outline setOl = setBtnGo.GetComponent<Outline>();
+        setOl.effectColor = new Color(0.92f, 0.74f, 0.28f, 0.92f);
+        setOl.effectDistance = new Vector2(1.5f, -1.5f);
+
+        Button setBtn = setBtnGo.GetComponent<Button>();
+        setBtn.targetGraphic = setImg;
+        SettingsModalUI.AttachGearIconToButton(setBtn, new Color(0.98f, 0.82f, 0.34f, 1f), 18f, 15f);
+        setBtn.onClick.AddListener(() =>
+        {
+            AudioManager.ResolveInstance().PlayButtonClick();
+            SettingsModalUI.ToggleOrCreate(
+                rootCanvas != null ? rootCanvas.transform : null,
+                SettingsModalUI.SettingsContext.Forge);
+        });
+
+        TextMeshProUGUI setLabel = CreateTMP(setBtnGo.transform, "Label", new Vector2(10f, 0f), new Vector2(160f, 40f), 14.5f, new Color(1f, 0.90f, 0.65f, 1f));
+        setLabel.text = "CÀI ĐẶT [ESC]";
+        setLabel.fontStyle = FontStyles.Bold;
 
         // Tiêu đề Lò Rèn
         TextMeshProUGUI titleTmp = CreateTMP(parent, "ForgeTitle", new Vector2(0f, 480f), new Vector2(700f, 44f), 28f, new Color(1f, 0.86f, 0.28f, 1f));
