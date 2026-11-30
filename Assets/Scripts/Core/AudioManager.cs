@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -27,9 +28,12 @@ public class AudioManager : MonoBehaviour
 
     private AudioSource bgmSource;
     private AudioSource sfxSource;
+    private AudioSource voiceSource;
 
     private readonly Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>();
     private string currentBgmKey = string.Empty;
+    private float bgmDuckMultiplier = 1f;
+    private Coroutine bgmDuckCoroutine;
 
     public static AudioManager ResolveInstance()
     {
@@ -81,6 +85,11 @@ public class AudioManager : MonoBehaviour
         sfxSource.loop = false;
         sfxSource.playOnAwake = false;
         sfxSource.spatialBlend = 0f;
+
+        voiceSource = gameObject.AddComponent<AudioSource>();
+        voiceSource.loop = false;
+        voiceSource.playOnAwake = false;
+        voiceSource.spatialBlend = 0f;
     }
 
     private void LoadSettings()
@@ -107,11 +116,15 @@ public class AudioManager : MonoBehaviour
         float effectiveMaster = IsMuted ? 0f : MasterVolume;
         if (bgmSource != null)
         {
-            bgmSource.volume = effectiveMaster * BgmVolume * 0.45f;
+            bgmSource.volume = effectiveMaster * BgmVolume * 0.60f * bgmDuckMultiplier;
         }
         if (sfxSource != null)
         {
             sfxSource.volume = effectiveMaster * SfxVolume;
+        }
+        if (voiceSource != null)
+        {
+            voiceSource.volume = Mathf.Clamp01(effectiveMaster * SfxVolume);
         }
         AudioListener.volume = IsMuted ? 0f : 1f;
     }
@@ -178,21 +191,63 @@ public class AudioManager : MonoBehaviour
 
         string key = "bgm_menu";
         if (sceneName.StartsWith("CombatScene", StringComparison.OrdinalIgnoreCase))
-            key = "bgm_combat";
+            key = ResolveCombatBgmKey(sceneName);
         else if (sceneName.Equals("TheForge", StringComparison.OrdinalIgnoreCase))
             key = "bgm_forge";
         else if (sceneName.Equals("StageMap", StringComparison.OrdinalIgnoreCase))
             key = "bgm_map";
 
-        if (currentBgmKey == key && bgmSource != null && bgmSource.isPlaying) return;
-        currentBgmKey = key;
+        PlayBgmByKey(key);
+    }
 
-        AudioClip clip = GetOrCreateClip(key);
-        if (bgmSource != null && clip != null)
+    public void PlayCombatBgmForStage(int stageIndex, int totalStages = 3)
+    {
+        string activeScene = SceneManager.GetActiveScene().name;
+        string key = ResolveCombatBgmKey(activeScene, stageIndex, totalStages);
+        PlayBgmByKey(key);
+    }
+
+    private string ResolveCombatBgmKey(string sceneName = null, int stageOverride = -1, int totalStagesOverride = -1)
+    {
+        if (!string.IsNullOrEmpty(sceneName))
         {
-            bgmSource.clip = clip;
-            bgmSource.Play();
+            if (sceneName.EndsWith("Stage3", StringComparison.OrdinalIgnoreCase))
+                return "bgm_boss";
+            if (sceneName.EndsWith("Stage1", StringComparison.OrdinalIgnoreCase) ||
+                sceneName.EndsWith("Stage2", StringComparison.OrdinalIgnoreCase))
+                return "bgm_combat";
         }
+
+        int stage = stageOverride > 0
+            ? stageOverride
+            : (GameManager.Instance != null ? GameManager.Instance.currentStageIndex : 1);
+        int totalStages = totalStagesOverride > 0
+            ? totalStagesOverride
+            : (GameManager.Instance != null ? GameManager.Instance.GetTotalStages() : 3);
+
+        // Boss cuối (ải cuối cùng / từ ải 3 trở đi) dùng Conquer The Battle, 2 ải quái đầu dùng Strings Attached
+        if ((totalStages >= 3 && stage >= totalStages) || stage >= 3)
+            return "bgm_boss";
+
+        return "bgm_combat";
+    }
+
+    private void PlayBgmByKey(string key)
+    {
+        AudioClip clip = GetOrCreateClip(key);
+        if (bgmSource == null || clip == null) return;
+
+        // Giữ nhạc phát liền mạch nếu chuyển giữa các màn dùng chung bản nhạc (như MainMenu <-> StageMap)
+        if (bgmSource.clip == clip && bgmSource.isPlaying)
+        {
+            currentBgmKey = key;
+            return;
+        }
+
+        currentBgmKey = key;
+        bgmSource.clip = clip;
+        bgmSource.loop = true;
+        bgmSource.Play();
     }
 
     // ─── SFX Public API ───────────────────────────────────────────────────────────
@@ -210,6 +265,53 @@ public class AudioManager : MonoBehaviour
     public void PlayVictory() => PlaySfx("sfx_victory", 1.0f);
     public void PlayDefeat() => PlaySfx("sfx_defeat", 0.95f);
 
+    public void PlayFinishHim()
+    {
+        if (IsMuted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
+
+        AudioClip clip = GetOrCreateClip("sfx_finish_him");
+        if (clip == null) return;
+
+        if (voiceSource != null)
+        {
+            voiceSource.Stop();
+            voiceSource.clip = clip;
+            voiceSource.Play();
+        }
+        else if (sfxSource != null)
+        {
+            sfxSource.PlayOneShot(clip, 1.0f);
+        }
+
+        if (bgmDuckCoroutine != null)
+        {
+            StopCoroutine(bgmDuckCoroutine);
+        }
+        bgmDuckCoroutine = StartCoroutine(DuckBgmTemporarilyCoroutine(0.35f, Mathf.Clamp(clip.length, 1.2f, 2.8f)));
+    }
+
+    private IEnumerator DuckBgmTemporarilyCoroutine(float duckFactor, float holdSeconds)
+    {
+        bgmDuckMultiplier = duckFactor;
+        ApplyVolumes();
+
+        yield return new WaitForSecondsRealtime(holdSeconds);
+
+        float fadeDuration = 0.4f;
+        float elapsed = 0f;
+        while (elapsed < fadeDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            bgmDuckMultiplier = Mathf.Lerp(duckFactor, 1f, Mathf.Clamp01(elapsed / fadeDuration));
+            ApplyVolumes();
+            yield return null;
+        }
+
+        bgmDuckMultiplier = 1f;
+        ApplyVolumes();
+        bgmDuckCoroutine = null;
+    }
+
     public void PlaySfx(string key, float volumeScale = 1f)
     {
         if (IsMuted || MasterVolume <= 0.001f || SfxVolume <= 0.001f) return;
@@ -224,17 +326,39 @@ public class AudioManager : MonoBehaviour
 
     // ─── Clip Loading & Procedural Fallback ───────────────────────────────────────
 
+    private static string[] GetResourceCandidates(string key)
+    {
+        switch (key)
+        {
+            case "bgm_menu":
+            case "bgm_map":
+                return new[] { "Audio/Coco_Begins_His_Journey", "Audio/" + key };
+            case "bgm_combat":
+                return new[] { "Audio/Strings_Attached", "Audio/bgm_combat" };
+            case "bgm_boss":
+                return new[] { "Audio/Conquer_The_Battle", "Audio/bgm_boss" };
+            case "sfx_finish_him":
+                return new[] { "Audio/Finish_Him", "Audio/sfx_finish_him" };
+            default:
+                return new[] { "Audio/" + key };
+        }
+    }
+
     private AudioClip GetOrCreateClip(string key)
     {
         if (clipCache.TryGetValue(key, out AudioClip cached) && cached != null)
             return cached;
 
-        // Ưu tiên load file âm thanh thật nếu có trong Assets/Resources/Audio/
-        AudioClip resClip = Resources.Load<AudioClip>("Audio/" + key);
-        if (resClip != null)
+        // Ưu tiên load file âm thanh thật trong Assets/Resources/Audio/
+        string[] candidates = GetResourceCandidates(key);
+        for (int i = 0; i < candidates.Length; i++)
         {
-            clipCache[key] = resClip;
-            return resClip;
+            AudioClip resClip = Resources.Load<AudioClip>(candidates[i]);
+            if (resClip != null)
+            {
+                clipCache[key] = resClip;
+                return resClip;
+            }
         }
 
         AudioClip generated = GenerateProceduralClip(key);
@@ -253,8 +377,12 @@ public class AudioManager : MonoBehaviour
                 return BuildDarkFantasyLoop("BGM_Menu", sampleRate, new float[] { 146.83f, 174.61f, 220.00f, 196.00f, 164.81f, 220.00f, 174.61f, 146.83f }, 0.55f, false);
             case "bgm_combat":
                 return BuildDarkFantasyLoop("BGM_Combat", sampleRate, new float[] { 110.00f, 130.81f, 146.83f, 130.81f, 110.00f, 164.81f, 155.56f, 130.81f }, 0.34f, true);
+            case "bgm_boss":
+                return BuildDarkFantasyLoop("BGM_Boss", sampleRate, new float[] { 98.00f, 116.54f, 130.81f, 146.83f, 116.54f, 155.56f, 146.83f, 98.00f }, 0.28f, true);
             case "bgm_forge":
                 return BuildDarkFantasyLoop("BGM_Forge", sampleRate, new float[] { 130.81f, 196.00f, 164.81f, 196.00f, 146.83f, 220.00f, 196.00f, 164.81f }, 0.50f, false);
+            case "sfx_finish_him":
+                return BuildArpeggio("SFX_FinishHim", sampleRate, new float[] { 220.00f, 196.00f, 146.83f }, 0.16f, 0.50f);
 
             case "sfx_click":
                 return BuildToneBurst("SFX_Click", sampleRate, 0.055f, 720f, 480f, 0.35f, false);

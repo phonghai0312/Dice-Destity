@@ -46,6 +46,9 @@ public class BattleEntity : MonoBehaviour
     [SerializeField] private int weakStacks;
     [SerializeField] private int bonusAttack;
 
+    private const int FinishHimHpThreshold = 5;
+    private bool finishHimTriggered;
+
     // Observer Pattern Events (GDD mục 6)
     public event Action<int, int> OnHPChanged;     // <CurrentHP, MaxHP>
     public event Action<int> OnShieldChanged;      // <CurrentShield>
@@ -110,6 +113,7 @@ public class BattleEntity : MonoBehaviour
             }
         }
 
+        finishHimTriggered = currentHP > 0 && currentHP < FinishHimHpThreshold;
         NotifyAllStats();
     }
 
@@ -120,12 +124,14 @@ public class BattleEntity : MonoBehaviour
     {
         maxHP = Mathf.Max(1, max);
         currentHP = Mathf.Clamp(hp, 0, maxHP);
+        finishHimTriggered = currentHP > 0 && currentHP < FinishHimHpThreshold;
         OnHPChanged?.Invoke(currentHP, maxHP);
     }
 
     private void ResetStats()
     {
         currentHP = maxHP;
+        finishHimTriggered = currentHP > 0 && currentHP < FinishHimHpThreshold;
         NotifyAllStats();
     }
 
@@ -240,6 +246,7 @@ public class BattleEntity : MonoBehaviour
             currentHP = Mathf.Max(0, currentHP - damage);
             OnDamageTaken?.Invoke(damage);
             OnHPChanged?.Invoke(currentHP, maxHP);
+            CheckAndTriggerFinishHim();
 
             SyncPlayerHPToGameManager();
 
@@ -263,6 +270,7 @@ public class BattleEntity : MonoBehaviour
         currentHP = Mathf.Max(0, currentHP - directDamage);
         OnDamageTaken?.Invoke(directDamage);
         OnHPChanged?.Invoke(currentHP, maxHP);
+        CheckAndTriggerFinishHim();
 
         SyncPlayerHPToGameManager();
 
@@ -272,6 +280,23 @@ public class BattleEntity : MonoBehaviour
             {
                 GameManager.Instance.OnEnemyDefeated();
             }
+        }
+    }
+
+    private void CheckAndTriggerFinishHim()
+    {
+        if (!IsEnemyEntity()) return;
+
+        if (currentHP >= FinishHimHpThreshold)
+        {
+            finishHimTriggered = false;
+            return;
+        }
+
+        if (currentHP > 0 && !finishHimTriggered)
+        {
+            finishHimTriggered = true;
+            AudioManager.ResolveInstance().PlayFinishHim();
         }
     }
 
@@ -296,6 +321,11 @@ public class BattleEntity : MonoBehaviour
         if (actualHealed > 0)
         {
             OnHealed?.Invoke(actualHealed);
+        }
+
+        if (currentHP >= FinishHimHpThreshold)
+        {
+            finishHimTriggered = false;
         }
 
         OnHPChanged?.Invoke(currentHP, maxHP);
@@ -497,6 +527,7 @@ public class BattleEntity : MonoBehaviour
         this.currentEnergy = snapshot.currentEnergy;
         this.maxEnergy = snapshot.maxEnergy > 0 ? snapshot.maxEnergy : 10;
         this.nextSkillCostReduction = snapshot.nextSkillCostReduction;
+        this.finishHimTriggered = this.currentHP > 0 && this.currentHP < FinishHimHpThreshold;
 
         SyncPlayerHPToGameManager();
         NotifyAllStats();

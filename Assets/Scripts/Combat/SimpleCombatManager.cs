@@ -801,6 +801,7 @@ public class SimpleCombatManager : MonoBehaviour
         }
 
         UpdateStageProgressUI();
+        AudioManager.ResolveInstance().PlayCombatBgmForStage(currentStage, gm != null ? gm.GetTotalStages() : 3);
     }
 
     private void EnsureDropTargetsConfigured()
