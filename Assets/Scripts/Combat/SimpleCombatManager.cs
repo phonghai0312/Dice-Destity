@@ -1797,37 +1797,81 @@ public class SimpleCombatManager : MonoBehaviour
 
         if (!playerEntity.TrySpendEnergyForSkill(ultimateSkillBaseCost)) return;
 
-        int finalDmg = playerEntity.CalculateOutgoingDamage(ultimateSkillDamage);
-        enemyEntity.TakeDamage(finalDmg);
-        if (enemyEntity.IsAlive())
-        {
-            enemyEntity.AddBurn(ultimateSkillBurnStacks);
-        }
+        StartCoroutine(CastUltimateSkillSequence(cost, playerSnapBefore, enemySnapBefore));
+    }
 
-        if (commandManager != null)
-        {
-            commandManager.RecordDiceAction(new CombatCommandRecord
-            {
-                description = $"Skill Tối Thượng (-{cost} NL, {finalDmg} Sát thương + {ultimateSkillBurnStacks} Thiêu đốt)",
-                primaryDiceSlotIndex = -1,
-                extraConsumedSlotIndex = -1,
-                playerBefore = playerSnapBefore,
-                enemyBefore = enemySnapBefore
-            });
-        }
-
-        if (playerPortraitImage != null)
-        {
-            CharacterSpriteAnimator pAnim = playerPortraitImage.GetComponent<CharacterSpriteAnimator>();
-            Transform enemyVisualTr = enemyPortraitImage != null ? enemyPortraitImage.transform : enemyEntity.transform;
-            if (pAnim != null) pAnim.PlaySlashAttack(enemyVisualTr, isHeavySlash: true);
-        }
-
-        if (CameraShake.Instance != null) CameraShake.Instance.Shake(0.32f, 16f);
-        AudioManager.ResolveInstance().PlayFire();
-        SpawnCustomFloatingText(playerEntity.transform, $"TỐI THƯỢNG! (-{cost} NL)", new Color(1f, 0.55f, 0.15f));
-        SpawnCustomFloatingText(enemyEntity.transform, $"+{ultimateSkillBurnStacks} THIÊU ĐỐT!", new Color(1f, 0.42f, 0.12f));
+    private IEnumerator CastUltimateSkillSequence(
+        int cost,
+        EntityStateSnapshot playerSnapBefore,
+        EntityStateSnapshot enemySnapBefore)
+    {
+        isAnimating = true;
         UpdateControlButtonsUI();
+
+        float ultAudioDuration = AudioManager.ResolveInstance().PlayUltimateSkill();
+        SpawnCustomFloatingText(playerEntity.transform, $"⚡ TỐI THƯỢNG! (-{cost} NL)", new Color(1f, 0.86f, 0.16f));
+
+        CharacterSpriteAnimator pAnim = playerPortraitImage != null
+            ? playerPortraitImage.GetComponent<CharacterSpriteAnimator>()
+            : null;
+        Transform enemyVisualTr = enemyPortraitImage != null
+            ? enemyPortraitImage.transform
+            : enemyEntity.transform;
+
+        bool impactResolved = false;
+        System.Action applyUltimateImpact = () =>
+        {
+            if (impactResolved) return;
+            impactResolved = true;
+
+            int finalDmg = playerEntity.CalculateOutgoingDamage(ultimateSkillDamage);
+            enemyEntity.TakeDamage(finalDmg);
+            if (enemyEntity.IsAlive())
+            {
+                enemyEntity.AddBurn(ultimateSkillBurnStacks);
+                SpawnCustomFloatingText(enemyEntity.transform, $"+{ultimateSkillBurnStacks} THIÊU ĐỐT!", new Color(1f, 0.50f, 0.12f));
+            }
+
+            if (commandManager != null)
+            {
+                commandManager.RecordDiceAction(new CombatCommandRecord
+                {
+                    description = $"Skill Tối Thượng (-{cost} NL, {finalDmg} Sát thương + {ultimateSkillBurnStacks} Thiêu đốt)",
+                    primaryDiceSlotIndex = -1,
+                    extraConsumedSlotIndex = -1,
+                    playerBefore = playerSnapBefore,
+                    enemyBefore = enemySnapBefore
+                });
+            }
+
+            if (CameraShake.Instance != null) CameraShake.Instance.Shake(0.40f, 19f);
+            if (ultAudioDuration < 1.2f)
+            {
+                AudioManager am = AudioManager.ResolveInstance();
+                am.PlayLightning();
+                am.PlayFire();
+            }
+        };
+
+        if (pAnim != null)
+        {
+            pAnim.PlayUltimateThunderDash(enemyVisualTr, ultAudioDuration, applyUltimateImpact);
+            while (pAnim != null && pAnim.IsExecutingAction)
+            {
+                yield return null;
+            }
+        }
+
+        if (!impactResolved)
+        {
+            applyUltimateImpact();
+        }
+
+        if (!combatEnded)
+        {
+            isAnimating = false;
+            UpdateControlButtonsUI();
+        }
     }
 
     private bool TryConsumeUnusedBlockSlot(int excludeSlotIndex, out int consumedSlotIndex)
@@ -2709,12 +2753,21 @@ public class SimpleCombatManager : MonoBehaviour
             SetTMPText(enemyIntentLabel, "CHIẾN THẮNG! QUÁI VẬT ĐÃ BỊ TIÊU DIỆT!");
         }
 
-        // Hiệp sĩ gồng ăn mừng chiến thắng
+        // Hiệp sĩ gồng ăn mừng chiến thắng (chờ thu thân xong nếu vừa lướt Tối Thượng)
         AudioManager.ResolveInstance().PlayVictory();
         if (playerPortraitImage != null)
         {
             CharacterSpriteAnimator pAnim = playerPortraitImage.GetComponent<CharacterSpriteAnimator>();
-            if (pAnim != null) pAnim.PlayHealPowerUp(isPurify: true);
+            if (pAnim != null)
+            {
+                float waitGuard = 0f;
+                while (pAnim.IsExecutingAction && waitGuard < 0.5f)
+                {
+                    waitGuard += Time.deltaTime;
+                    yield return null;
+                }
+                pAnim.PlayHealPowerUp(isPurify: true);
+            }
         }
 
         yield return new WaitForSeconds(0.75f);

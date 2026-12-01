@@ -31,6 +31,7 @@ public class AudioManager : MonoBehaviour
     private AudioSource bgmSource;
     private AudioSource sfxSource;
     private AudioSource voiceSource;
+    private AudioSource ultimateSource;
 
     private readonly Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>();
     private string currentBgmKey = string.Empty;
@@ -92,6 +93,11 @@ public class AudioManager : MonoBehaviour
         voiceSource.loop = false;
         voiceSource.playOnAwake = false;
         voiceSource.spatialBlend = 0f;
+
+        ultimateSource = gameObject.AddComponent<AudioSource>();
+        ultimateSource.loop = false;
+        ultimateSource.playOnAwake = false;
+        ultimateSource.spatialBlend = 0f;
     }
 
     private void LoadSettings()
@@ -132,6 +138,10 @@ public class AudioManager : MonoBehaviour
         if (voiceSource != null)
         {
             voiceSource.volume = Mathf.Clamp01(effectiveMaster * SfxVolume);
+        }
+        if (ultimateSource != null)
+        {
+            ultimateSource.volume = Mathf.Clamp01(effectiveMaster * SfxVolume);
         }
         AudioListener.volume = IsMuted ? 0f : 1f;
     }
@@ -201,6 +211,10 @@ public class AudioManager : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        if (ultimateSource != null && ultimateSource.isPlaying)
+        {
+            ultimateSource.Stop();
+        }
         PlayBgmForScene(scene.name);
     }
 
@@ -278,11 +292,48 @@ public class AudioManager : MonoBehaviour
     public void PlayFire() => PlaySfx("sfx_fire", 0.9f);
     public void PlayPoison() => PlaySfx("sfx_poison", 0.85f);
     public void PlayLightning() => PlaySfx("sfx_lightning", 0.95f);
+    public void PlayThunderSlash() => PlaySfx("sfx_thunder_slash", 1.0f);
     public void PlayHeal() => PlaySfx("sfx_heal", 0.85f);
     public void PlayHit() => PlaySfx("sfx_hit", 0.85f);
     public void PlayForge() => PlaySfx("sfx_forge", 0.95f);
     public void PlayVictory() => PlaySfx("sfx_victory", 1.0f);
     public void PlayDefeat() => PlaySfx("sfx_defeat", 0.95f);
+
+    /// <summary>
+    /// Phát file âm thanh Kỹ năng Tối thượng (ultimateskill.mp3) trên kênh độc lập và trả về tổng thời lượng clip.
+    /// </summary>
+    public float PlayUltimateSkill()
+    {
+        AudioClip clip = GetOrCreateClip("sfx_ultimate_skill");
+        if (clip == null)
+        {
+            PlayThunderSlash();
+            return 0f;
+        }
+
+        float duration = clip.length;
+        if (!IsMuted && MasterVolume > 0.001f && SfxVolume > 0.001f)
+        {
+            if (ultimateSource != null)
+            {
+                ultimateSource.Stop();
+                ultimateSource.clip = clip;
+                ultimateSource.Play();
+            }
+            else if (sfxSource != null)
+            {
+                sfxSource.PlayOneShot(clip, 1.0f);
+            }
+
+            if (bgmDuckCoroutine != null)
+            {
+                StopCoroutine(bgmDuckCoroutine);
+            }
+            bgmDuckCoroutine = StartCoroutine(DuckBgmTemporarilyCoroutine(0.22f, Mathf.Clamp(duration, 1.5f, 7.0f)));
+        }
+
+        return duration;
+    }
 
     public void PlayFinishHim()
     {
@@ -358,6 +409,8 @@ public class AudioManager : MonoBehaviour
                 return new[] { "Audio/Conquer_The_Battle", "Audio/bgm_boss" };
             case "sfx_finish_him":
                 return new[] { "Audio/Finish_Him", "Audio/sfx_finish_him" };
+            case "sfx_ultimate_skill":
+                return new[] { "Audio/Ultimate_Skill", "Audio/ultimateskill", "Audio/sfx_ultimate_skill" };
             default:
                 return new[] { "Audio/" + key };
         }
@@ -417,6 +470,8 @@ public class AudioManager : MonoBehaviour
                 return BuildToneBurst("SFX_Poison", sampleRate, 0.24f, 480f, 210f, 0.35f, true);
             case "sfx_lightning":
                 return BuildNoiseBurst("SFX_Lightning", sampleRate, 0.22f, 0.55f, 0.75f);
+            case "sfx_thunder_slash":
+                return BuildThunderSlash("SFX_ThunderSlash", sampleRate, 0.46f);
             case "sfx_heal":
                 return BuildArpeggio("SFX_Heal", sampleRate, new float[] { 523.25f, 659.25f, 783.99f }, 0.09f, 0.35f);
             case "sfx_hit":
@@ -585,6 +640,46 @@ public class AudioManager : MonoBehaviour
                        + Mathf.Sin(2f * Mathf.PI * 1318.5f * t) * 0.35f
                        + Mathf.Sin(2f * Mathf.PI * 1760f * t) * 0.20f;
             data[i] = ring * env * 0.45f * Mathf.Min(1f, p * 40f);
+        }
+
+        AudioClip clip = AudioClip.Create(name, samples, 1, sr, false);
+        clip.SetData(data, 0);
+        return clip;
+    }
+
+    private AudioClip BuildThunderSlash(string name, int sr, float duration)
+    {
+        int samples = Mathf.RoundToInt(sr * duration);
+        float[] data = new float[samples];
+        System.Random rng = new System.Random(2026);
+        float slashPhase = 0f;
+        float rumblePhase = 0f;
+        float prevNoise = 0f;
+
+        for (int i = 0; i < samples; i++)
+        {
+            float t = (float)i / sr;
+            float p = (float)i / samples;
+
+            // Vệt kiếm xé gió tần số cao quét xuống cực gắt (0.00 -> 0.14s)
+            float slashFreq = Mathf.Lerp(1650f, 190f, Mathf.Clamp01(p * 3.2f));
+            slashPhase += 2f * Mathf.PI * slashFreq / sr;
+            float slashEnv = Mathf.Exp(-14f * t);
+            float slashSig = Mathf.Sin(slashPhase) * slashEnv * 0.52f;
+
+            // Tiếng tia điện rẹt lách tách cao áp + sấm rền trầm phía sau
+            float white = (float)rng.NextDouble() * 2f - 1f;
+            prevNoise = Mathf.Lerp(prevNoise, white, 0.78f);
+            float crackleGate = (Mathf.Sin(t * 95f) > 0.2f || p < 0.22f) ? 1f : 0.35f;
+            float electricEnv = Mathf.Pow(1f - p, 1.35f);
+            float electricSig = prevNoise * crackleGate * electricEnv * 0.58f;
+
+            float rumbleFreq = Mathf.Lerp(125f, 52f, p);
+            rumblePhase += 2f * Mathf.PI * rumbleFreq / sr;
+            float rumbleEnv = Mathf.Sin(Mathf.PI * Mathf.Clamp01(p * 1.15f)) * (1f - p * 0.5f);
+            float rumbleSig = Mathf.Sin(rumblePhase) * rumbleEnv * 0.42f;
+
+            data[i] = Mathf.Clamp(slashSig + electricSig + rumbleSig, -0.95f, 0.95f);
         }
 
         AudioClip clip = AudioClip.Create(name, samples, 1, sr, false);
