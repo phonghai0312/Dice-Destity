@@ -123,10 +123,10 @@ public class DiceFaceData : ScriptableObject
                 ruleText = $"Gây {valueV} sát thương và hồi {Mathf.Max(1, valueV / 2)} HP cho bản thân.";
                 break;
             case DiceSkillKind.Block:
-                ruleText = $"Cộng +{valueV} Giáp ảo (Tự hủy khi hết lượt).";
+                ruleText = $"Cộng +{valueV} Giáp ảo (Cộng dồn qua các lượt).";
                 break;
             case DiceSkillKind.IronWall:
-                ruleText = $"Cộng +{valueV} Giáp ảo và bảo lưu 50% Giáp sang lượt sau.";
+                ruleText = $"Cộng +{valueV} Giáp kiên cố (Cộng dồn qua các lượt, +2 Giáp nếu đang có sẵn Giáp).";
                 break;
             case DiceSkillKind.Regenerate:
                 ruleText = $"Hồi phục +{valueV} HP cho bản thân.";

@@ -1329,10 +1329,9 @@ public class SimpleCombatManager : MonoBehaviour
         }
         else
         {
-            if (currentStage == 2 && playerEntity != null && playerEntity.PoisonStacks >= 2)
+            if (EnemyData.TryRollPoisonDetonationIntent(currentStage, null, playerEntity, out EnemyIntentStep detonateStep))
             {
-                int burstDmg = Mathf.Max(4, Mathf.RoundToInt(playerEntity.PoisonStacks * 2f));
-                currentEnemyIntent = new EnemyIntentStep("Kích Nổ Kịch Độc", EnemyIntentType.DetonatePoison, burstDmg, playerEntity.PoisonStacks);
+                currentEnemyIntent = detonateStep;
             }
             else
             {
@@ -2193,7 +2192,7 @@ public class SimpleCombatManager : MonoBehaviour
                 int burstDmg = stacks > 0 ? Mathf.Max(4, Mathf.RoundToInt(stacks * 2f)) : 2;
                 playerEntity.TakeDirectDamage(burstDmg);
                 playerEntity.ClearPoison();
-                SpawnCustomFloatingText(playerEntity.transform, $"KÍCH NỔ ĐỘC -{burstDmg} MÁU!", new Color(0.85f, 0.2f, 0.95f));
+                SpawnCustomFloatingText(playerEntity.transform, $"CHÉM KÍCH NỔ ĐỘC -{burstDmg}!", new Color(0.85f, 0.2f, 0.95f));
                 if (CameraShake.Instance != null) CameraShake.Instance.Shake(0.35f, 15f);
                 break;
             }

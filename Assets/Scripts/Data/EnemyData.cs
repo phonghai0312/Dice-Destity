@@ -96,21 +96,63 @@ public class EnemyData : ScriptableObject
         }
     }
 
+    public const int MinPoisonStacksForDetonate = 2;
+    public const int MinConsecutivePoisonTurnsForDetonate = 2;
+
+    /// <summary>
+    /// Kiểm tra điều kiện và tung xúc xắc tỉ lệ ngẫu nhiên cho Tuyệt Kỹ "Chém Kích Nổ Độc" của quái Ải 2:
+    /// - Phải đạt đủ ngưỡng tầng Độc (>= 2 tầng) VÀ duy trì nhiễm Độc liên tục tối thiểu 2 lượt liên tiếp.
+    /// - Khi đạt đủ điều kiện mới có xác suất ngẫu nhiên (45% ở 2 tầng, +15% mỗi tầng thêm, tối đa 75%) tung chiêu.
+    /// </summary>
+    public static bool TryRollPoisonDetonationIntent(
+        int stageIndex,
+        string enemyNameHint,
+        BattleEntity player,
+        out EnemyIntentStep detonateIntent)
+    {
+        detonateIntent = default;
+        if (player == null) return false;
+
+        string lower = (enemyNameHint ?? string.Empty).ToLowerInvariant();
+        bool isStage2PoisonEnemy = (stageIndex == 2 || lower.Contains("orc"));
+        if (!isStage2PoisonEnemy) return false;
+
+        if (player.PoisonStacks < MinPoisonStacksForDetonate ||
+            player.ConsecutivePoisonTurns < MinConsecutivePoisonTurnsForDetonate)
+        {
+            return false;
+        }
+
+        float detonateChance = Mathf.Clamp(
+            0.45f + (player.PoisonStacks - MinPoisonStacksForDetonate) * 0.15f,
+            0.45f,
+            0.75f);
+
+        if (UnityEngine.Random.value >= detonateChance)
+        {
+            return false;
+        }
+
+        int burstDmg = Mathf.Max(4, Mathf.RoundToInt(player.PoisonStacks * 2f));
+        detonateIntent = new EnemyIntentStep(
+            "Chém Kích Nổ Độc",
+            EnemyIntentType.DetonatePoison,
+            burstDmg,
+            player.PoisonStacks);
+        return true;
+    }
+
     /// <summary>
     /// Lấy hành động dự báo (Intent) của quái ở lượt thứ turnNumber (bắt đầu từ 1).
     /// Hỗ trợ kiểm tra điều kiện đặc biệt:
     /// - Quái nào cũng có đòn đánh cơ bản (Chém thường).
-    /// - Kỹ năng Tuyệt Kỹ: "Kích Nổ Kịch Độc" tự động kích hoạt khi người chơi bị tích lũy từ 2 tầng Độc trở lên!
+    /// - Quái Ải 2 có xác suất ngẫu nhiên dùng "Chém Kích Nổ Độc" khi người chơi tích đủ tầng Độc duy trì liên tục.
     /// </summary>
     public EnemyIntentStep GetIntentForTurn(int turnNumber, int stageIndex, BattleEntity enemy = null, BattleEntity player = null)
     {
-        string lower = (enemyName ?? string.Empty).ToLowerInvariant();
-
-        // [CƠ CHẾ KÍCH NỔ ĐỘC]: Nếu mục tiêu bị tích lũy từ 2 tầng Độc trở lên, Orc chuyển sang Tuyệt Kỹ "Kích Nổ Kịch Độc"
-        if ((stageIndex == 2 || lower.Contains("orc")) && player != null && player.PoisonStacks >= 2)
+        if (TryRollPoisonDetonationIntent(stageIndex, enemyName, player, out EnemyIntentStep detonateStep))
         {
-            int burstDmg = Mathf.Max(4, Mathf.RoundToInt(player.PoisonStacks * 2f));
-            return new EnemyIntentStep("Kích Nổ Kịch Độc", EnemyIntentType.DetonatePoison, burstDmg, player.PoisonStacks);
+            return detonateStep;
         }
 
         int zeroBasedTurn = Mathf.Max(0, turnNumber - 1);

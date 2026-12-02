@@ -12,6 +12,7 @@ public struct EntityStateSnapshot
     public int currentShield;
     public bool retainHalfShieldNextTurn;
     public int poisonStacks;
+    public int consecutivePoisonTurns;
     public int burnStacks;
     public int stunStacks;
     public int weakStacks;
@@ -41,6 +42,7 @@ public class BattleEntity : MonoBehaviour
 
     [Header("Status Effects (GDD 3.1 & 3.3)")]
     [SerializeField] private int poisonStacks;
+    [SerializeField] private int consecutivePoisonTurns;
     [SerializeField] private int burnStacks;
     [SerializeField] private int stunStacks;
     [SerializeField] private int weakStacks;
@@ -64,6 +66,7 @@ public class BattleEntity : MonoBehaviour
     public int MaxEnergy => maxEnergy;
     public int NextSkillCostReduction => nextSkillCostReduction;
     public int PoisonStacks => poisonStacks;
+    public int ConsecutivePoisonTurns => consecutivePoisonTurns;
     public int BurnStacks => burnStacks;
     public int StunStacks => stunStacks;
     public int WeakStacks => weakStacks;
@@ -343,36 +346,34 @@ public class BattleEntity : MonoBehaviour
     }
 
     /// <summary>
-    /// Cộng Giáp ảo (Block / Iron Wall).
-    /// Nếu retainHalf = true (Iron Wall), bảo lưu 50% giáp sang lượt kế tiếp.
+    /// Cộng Giáp (Block / Iron Wall) — Giáp được bảo lưu và cộng dồn xuyên suốt qua các lượt trong trận đấu.
     /// </summary>
     public void AddShield(int amount, bool retainHalf = false)
     {
         if (amount <= 0) return;
 
         currentShield += amount;
-        if (retainHalf)
-        {
-            retainHalfShieldNextTurn = true;
-        }
+        retainHalfShieldNextTurn = false;
         OnShieldChanged?.Invoke(currentShield);
         OnStatusChanged?.Invoke();
     }
 
     /// <summary>
-    /// Làm mới Shield ở đầu lượt (RoundStart - GDD 3.4).
-    /// Nếu có hiệu ứng Iron Wall thì giữ lại 50% giáp, ngược lại đặt về 0.
+    /// Cập nhật trạng thái đầu mỗi lượt mới (RoundStart):
+    /// - Giáp hiện tại được GIỮ NGUYÊN và cộng dồn qua các lượt (không bị xóa về 0).
+    /// - Cập nhật số lượt liên tiếp đang mang hiệu ứng Độc để xét điều kiện chiêu Chém Kích Nổ Độc.
     /// </summary>
     public void ResetShieldForNewTurn()
     {
-        if (retainHalfShieldNextTurn)
+        retainHalfShieldNextTurn = false;
+
+        if (poisonStacks > 0)
         {
-            currentShield = Mathf.FloorToInt(currentShield * 0.5f);
-            retainHalfShieldNextTurn = false;
+            consecutivePoisonTurns++;
         }
         else
         {
-            currentShield = 0;
+            consecutivePoisonTurns = 0;
         }
 
         OnShieldChanged?.Invoke(currentShield);
@@ -422,6 +423,7 @@ public class BattleEntity : MonoBehaviour
     public void Purify()
     {
         poisonStacks = 0;
+        consecutivePoisonTurns = 0;
         burnStacks = 0;
         weakStacks = 0;
         stunStacks = 0;
@@ -435,6 +437,7 @@ public class BattleEntity : MonoBehaviour
     {
         int prev = poisonStacks;
         poisonStacks = 0;
+        consecutivePoisonTurns = 0;
         OnStatusChanged?.Invoke();
         return prev;
     }
@@ -442,6 +445,7 @@ public class BattleEntity : MonoBehaviour
     public void ClearAllStatuses()
     {
         poisonStacks = 0;
+        consecutivePoisonTurns = 0;
         burnStacks = 0;
         weakStacks = 0;
         stunStacks = 0;
@@ -479,6 +483,10 @@ public class BattleEntity : MonoBehaviour
         {
             int poisonDmg = poisonStacks;
             poisonStacks = Mathf.Max(0, poisonStacks - 1);
+            if (poisonStacks <= 0)
+            {
+                consecutivePoisonTurns = 0;
+            }
             totalDotDamage += poisonDmg;
             TakeDirectDamage(poisonDmg, triggerDefeatCallback);
         }
@@ -512,6 +520,7 @@ public class BattleEntity : MonoBehaviour
             currentShield = this.currentShield,
             retainHalfShieldNextTurn = this.retainHalfShieldNextTurn,
             poisonStacks = this.poisonStacks,
+            consecutivePoisonTurns = this.consecutivePoisonTurns,
             burnStacks = this.burnStacks,
             stunStacks = this.stunStacks,
             weakStacks = this.weakStacks,
@@ -529,6 +538,7 @@ public class BattleEntity : MonoBehaviour
         this.currentShield = snapshot.currentShield;
         this.retainHalfShieldNextTurn = snapshot.retainHalfShieldNextTurn;
         this.poisonStacks = snapshot.poisonStacks;
+        this.consecutivePoisonTurns = snapshot.consecutivePoisonTurns;
         this.burnStacks = snapshot.burnStacks;
         this.stunStacks = snapshot.stunStacks;
         this.weakStacks = snapshot.weakStacks;

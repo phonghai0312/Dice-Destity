@@ -219,25 +219,25 @@ public class CombatResultModalUI : MonoBehaviour
             // Vượt ải thường (Ải 1 hoặc Ải 2)
             if (dialogRt != null) dialogRt.sizeDelta = new Vector2(860f, 620f);
 
-            // 1. Tự động mở khóa 1 ô mặt xúc xắc mới
-            int unlockedDie = -1;
+            // 1. Tự động mở khóa 1 ô mặt mới trên CẢ 3 viên xúc xắc
+            int unlockedDiceCount = 0;
             int unlockedSlot = -1;
             if (gm != null)
             {
-                gm.UnlockNextLockedSlot(out unlockedDie, out unlockedSlot);
+                unlockedDiceCount = gm.UnlockOneSlotOnAllDice(out unlockedSlot);
             }
 
             if (unlockBannerGo != null)
             {
                 unlockBannerGo.SetActive(true);
-                if (unlockedDie >= 0 && gm != null && unlockedDie < gm.playerDiceBag.Count)
+                if (unlockedDiceCount > 0)
                 {
-                    string dieName = gm.playerDiceBag[unlockedDie].diceName;
-                    unlockBannerText.text = $"[MỞ KHÓA] <b>ĐÃ MỞ KHÓA Ô MẶT MỚI:</b> {dieName} • Ô #{unlockedSlot + 1} đã sẵn sàng để dán mặt!";
+                    string slotLabel = unlockedSlot >= 0 ? $" (Ô #{unlockedSlot + 1})" : "";
+                    unlockBannerText.text = $"[MỞ KHÓA] <b>CẢ {unlockedDiceCount} VIÊN XÚC XẮC ĐỀU MỞ KHÓA +1 MẶT MỚI{slotLabel}!</b> Sẵn sàng dán mặt tại Lò Rèn!";
                 }
                 else
                 {
-                    unlockBannerText.text = "[HOÀN TẤT] Tất cả các ô xúc xắc đều đã mở khóa hoàn toàn!";
+                    unlockBannerText.text = "[HOÀN TẤT] Tất cả các ô trên cả 3 viên xúc xắc đều đã mở khóa hoàn toàn!";
                 }
             }
 
@@ -628,11 +628,11 @@ public class CombatResultModalUI : MonoBehaviour
         switch (kind)
         {
             case DiceSkillKind.Strike:      return $"Gây {val} ST vật lý trực tiếp lên kẻ địch.";
-            case DiceSkillKind.Block:       return $"Tạo {val} điểm Giáp ảo chặn sát thương.";
+            case DiceSkillKind.Block:       return $"Tạo {val} điểm Giáp cộng dồn qua các lượt.";
             case DiceSkillKind.Regenerate:  return $"Hồi phục {val} HP lập tức cho Hiệp Sĩ.";
             case DiceSkillKind.ManaSpark:   return $"Tích lũy {val} Năng Lượng để dùng Kỹ Năng.";
             case DiceSkillKind.HeavySlash:  return $"Chém mạnh gây {val} ST, tăng nếu có Giáp.";
-            case DiceSkillKind.IronWall:    return $"Phòng thủ kiên cố: +{val} Giáp và miễn nhiễm.";
+            case DiceSkillKind.IronWall:    return $"Phòng thủ kiên cố: +{val} Giáp (+2 nếu đang có Giáp).";
             case DiceSkillKind.Vampiric:    return $"Gây {val} ST và hồi máu bằng 50% ST.";
             case DiceSkillKind.PoisonSting: return $"Gây {val} ST và cộng dồn {val} tầng Độc.";
             case DiceSkillKind.Ignite:      return $"Gây {val} ST và cộng dồn {val} tầng Thiêu Đốt.";

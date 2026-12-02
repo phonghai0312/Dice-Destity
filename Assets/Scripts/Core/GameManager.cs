@@ -284,6 +284,7 @@ public class GameManager : MonoBehaviour
 
         if (currentStageIndex < totalStages)
         {
+            UnlockOneSlotOnAllDice(out _);
             currentStageIndex++;
             highestUnlockedStageIndex = Mathf.Max(highestUnlockedStageIndex, currentStageIndex);
             isRunVictory = false;
@@ -299,16 +300,17 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Mở khóa tuần tự 1 ô mặt xúc xắc bị khóa (bắt đầu từ Viên 1, rồi Viên 2, Viên 3).
+    /// Mở khóa đồng loạt 1 ô mặt bị khóa trên MỖI viên xúc xắc trong túi (cả 3 viên đều mở khóa 1 mặt sau mỗi màn thắng).
+    /// Trả về tổng số viên xúc xắc vừa được mở thêm mặt mới.
     /// </summary>
-    public bool UnlockNextLockedSlot(out int unlockedDieIndex, out int unlockedSlotIndex)
+    public int UnlockOneSlotOnAllDice(out int firstUnlockedSlotIndex)
     {
-        unlockedDieIndex = -1;
-        unlockedSlotIndex = -1;
+        firstUnlockedSlotIndex = -1;
         EnsureDiceBagInitialized();
 
-        if (playerDiceBag == null) return false;
+        if (playerDiceBag == null) return 0;
 
+        int unlockedDiceCount = 0;
         for (int d = 0; d < playerDiceBag.Count; d++)
         {
             DiceInstance die = playerDiceBag[d];
@@ -319,20 +321,36 @@ public class GameManager : MonoBehaviour
                 if (die.IsSlotLocked(s))
                 {
                     die.UnlockSlot(s);
-                    // Đảm bảo ô mới mở là mặt Trống để người chơi dán mặt lên
                     if (die.faces[s] == null)
                     {
                         die.faces[s] = DiceFaceData.CreateRuntimeFace("Trống", DiceFaceType.Special, DiceSkillKind.Blank, 0, DiceFaceRarity.Common, null, null, 1);
                     }
-                    unlockedDieIndex = d;
-                    unlockedSlotIndex = s;
-                    SyncLegacyDiceFaceList();
-                    Debug.Log($"[GameManager] Đã mở khóa ô mặt mới: Viên #{d + 1} - Ô #{s + 1}!");
-                    return true;
+                    if (firstUnlockedSlotIndex < 0)
+                    {
+                        firstUnlockedSlotIndex = s;
+                    }
+                    unlockedDiceCount++;
+                    Debug.Log($"[GameManager] Đã mở khóa ô mặt mới: Viên #{d + 1} ({die.diceName}) - Ô #{s + 1}!");
+                    break; // Mở khóa đúng 1 mặt trên viên này rồi sang viên kế tiếp
                 }
             }
         }
-        return false;
+
+        if (unlockedDiceCount > 0)
+        {
+            SyncLegacyDiceFaceList();
+        }
+        return unlockedDiceCount;
+    }
+
+    /// <summary>
+    /// Giữ tương thích ngược: gọi sang mở khóa 1 mặt cho tất cả các viên xúc xắc.
+    /// </summary>
+    public bool UnlockNextLockedSlot(out int unlockedDieIndex, out int unlockedSlotIndex)
+    {
+        int count = UnlockOneSlotOnAllDice(out unlockedSlotIndex);
+        unlockedDieIndex = count > 0 ? 0 : -1;
+        return count > 0;
     }
 
     /// <summary>

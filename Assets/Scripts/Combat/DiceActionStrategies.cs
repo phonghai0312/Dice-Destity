@@ -125,7 +125,7 @@ public class VampiricActionStrategy : IDiceAction
     }
 }
 
-// ─── 4. BLOCK (Common, 2-5): Cộng V điểm vào Shield. Tự hủy khi hết lượt ─────
+// ─── 4. BLOCK (Common, 2-5): Cộng V điểm vào Shield (cộng dồn qua các lượt) ──
 public class BlockActionStrategy : IDiceAction
 {
     public bool CanExecute(DiceActionContext ctx, out string failReason)
@@ -137,11 +137,11 @@ public class BlockActionStrategy : IDiceAction
     public void Execute(DiceActionContext ctx)
     {
         int shieldVal = Mathf.Max(1, ctx.FaceData.valueV);
-        ctx.User.AddShield(shieldVal, retainHalf: false);
+        ctx.User.AddShield(shieldVal);
     }
 }
 
-// ─── 5. IRON WALL (Rare, 4): Cộng V Shield, bảo lưu 50% giáp sang lượt sau ───
+// ─── 5. IRON WALL (Rare, 4): Cộng V Shield (thưởng thêm +2 Giáp nếu đang có sẵn Giáp) ─
 public class IronWallActionStrategy : IDiceAction
 {
     public bool CanExecute(DiceActionContext ctx, out string failReason)
@@ -153,7 +153,8 @@ public class IronWallActionStrategy : IDiceAction
     public void Execute(DiceActionContext ctx)
     {
         int shieldVal = Mathf.Max(1, ctx.FaceData.valueV);
-        ctx.User.AddShield(shieldVal, retainHalf: true);
+        int fortifyBonus = ctx.User.CurrentShield > 0 ? 2 : 0;
+        ctx.User.AddShield(shieldVal + fortifyBonus);
     }
 }
 
