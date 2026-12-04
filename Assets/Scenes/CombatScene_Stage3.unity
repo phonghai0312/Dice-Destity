@@ -1346,7 +1346,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26fedcb9cac9c424fac4be222480c18b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleEntity
-  maxHP: 20
+  model:
+    maxHP: 20
 --- !u!1 &479334125
 GameObject:
   m_ObjectHideFlags: 0
@@ -5477,7 +5478,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26fedcb9cac9c424fac4be222480c18b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleEntity
-  maxHP: 70
+  model:
+    maxHP: 70
 --- !u!1 &1356431969
 GameObject:
   m_ObjectHideFlags: 0
@@ -7989,10 +7991,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   playerMaxHP: 70
   playerCurrentHP: 70
-  currentDiceFaces:
-  - {fileID: 11400000, guid: e477a8d99acbe44c2b6b3eaaff323b6d, type: 2}
-  - {fileID: 11400000, guid: 89acd7fdf74644a0e91484de4bacdcfc, type: 2}
-  - {fileID: 11400000, guid: 86a2ec953fa184738a9a49506b105759, type: 2}
+  inventory:
+    currentDiceFaces:
+    - {fileID: 11400000, guid: e477a8d99acbe44c2b6b3eaaff323b6d, type: 2}
+    - {fileID: 11400000, guid: 89acd7fdf74644a0e91484de4bacdcfc, type: 2}
+    - {fileID: 11400000, guid: 86a2ec953fa184738a9a49506b105759, type: 2}
   currentStageIndex: 3
   stageEnemies:
   - {fileID: 11400000, guid: 1ab2982321af744efa623965427a601b, type: 2}
