@@ -1,38 +1,47 @@
-﻿using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.SceneManagement;
-using TMPro;
+using UnityEngine; // Thư viện lõi của Unity (MonoBehaviour, GameObject, Transform, RectTransform, Color, Vector2, Input, KeyCode, Time)
+using UnityEngine.UI; // Thư viện UI của Unity (Button, Image, Outline, Selectable)
+using UnityEngine.SceneManagement; // Thư viện quản lý Scene của Unity (SceneManager)
+using TMPro; // Thư viện TextMeshPro hiển thị văn bản UI (TextMeshProUGUI, FontStyles, TextAlignmentOptions)
 
 /// <summary>
-/// PauseMenuUI — Menu Tạm Dừng (Pause Modal) & Thanh Nút Truy Cập Nhanh (Bách Khoa / Cài Đặt / Menu [ESC])
-/// ở góc phải trên màn hình cho CombatScene. Hỗ trợ phím tắt [ESC] đồng bộ với SettingsModalUI.
+/// PauseMenuUI — Menu Tạm Dừng (Pause Modal) &amp; Thanh Nút Truy Cập Nhanh (Bách Khoa / Cài Đặt / Menu [ESC])
+/// ở góc phải trên màn hình cho CombatScene. Hỗ trợ phím tắt [ESC] đồng bộ với SettingsModalUI và DiceCodexModalUI.
 /// </summary>
 public class PauseMenuUI : MonoBehaviour
 {
+    /// <summary>GameObject chứa lớp phủ nền mờ và hộp thoại Tạm Dừng, kiểu GameObject.</summary>
     private GameObject pauseModalObject;
+
+    /// <summary>Transform của Canvas gốc chứa PauseMenuUI để mở các modal đồng cấp (Settings, Codex), kiểu Transform.</summary>
     private Transform canvasTransform;
 
+    /// <summary>Cho biết hộp thoại Tạm Dừng hiện có đang hiển thị trên màn hình hay không, kiểu bool.</summary>
     public bool IsPauseModalOpen => pauseModalObject != null && pauseModalObject.activeInHierarchy;
 
+    /// <summary>
+    /// Gắn PauseMenuUI (gồm thanh nút nhanh góc trên-phải và hộp thoại Tạm Dừng) vào Canvas cha,
+    /// hoặc trả về thể hiện đã tồn tại nếu trước đó đã được gắn.
+    /// </summary>
+    /// <param name="parentCanvas">Transform của Canvas cha (nếu null sẽ tự động tìm Root Canvas).</param>
+    /// <returns>Component PauseMenuUI đã gắn trên Canvas, hoặc null nếu không tìm thấy Canvas.</returns>
     public static PauseMenuUI AttachToCanvas(Transform parentCanvas)
     {
+        // Tự động tìm Root Canvas nếu chưa truyền vào
         if (parentCanvas == null)
         {
-            Canvas c = FindAnyObjectByType<Canvas>();
+            Canvas c = UIBuilder.FindRootCanvas();
             if (c != null) parentCanvas = c.transform;
         }
         if (parentCanvas == null) return null;
 
+        // Trả về ngay nếu trên Canvas đã có PauseMenuUI
         PauseMenuUI existing = parentCanvas.GetComponentInChildren<PauseMenuUI>(true);
         if (existing != null) return existing;
 
+        // Tạo GameObject host phủ toàn màn hình và dựng 2 phần: nút nhanh & hộp thoại Pause
         GameObject hostGo = new GameObject("PauseAndQuickBarUI", typeof(RectTransform));
         hostGo.transform.SetParent(parentCanvas, false);
-        RectTransform rt = hostGo.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
+        UIBuilder.FullFill(hostGo.GetComponent<RectTransform>());
 
         PauseMenuUI ui = hostGo.AddComponent<PauseMenuUI>();
         ui.canvasTransform = parentCanvas;
@@ -41,6 +50,10 @@ public class PauseMenuUI : MonoBehaviour
         return ui;
     }
 
+    /// <summary>
+    /// Theo dõi phím Escape mỗi frame để bật/tắt menu Tạm Dừng, nhưng nhường quyền ưu tiên đóng
+    /// nếu cửa sổ Settings hoặc Bách Khoa đang mở hoặc phím Escape đã được tiêu thụ trong cùng frame.
+    /// </summary>
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.Escape))
@@ -62,6 +75,9 @@ public class PauseMenuUI : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Đảm bảo khôi phục Time.timeScale về 1f khi PauseMenuUI bị hủy (phòng trường hợp thời gian game đang bị dừng).
+    /// </summary>
     private void OnDestroy()
     {
         if (Time.timeScale == 0f)
@@ -70,6 +86,9 @@ public class PauseMenuUI : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Đảo trạng thái ẩn/hiện của hộp thoại Tạm Dừng và đưa lên lớp hiển thị trên cùng khi mở.
+    /// </summary>
     public void TogglePauseModal()
     {
         if (pauseModalObject == null) return;
@@ -77,11 +96,15 @@ public class PauseMenuUI : MonoBehaviour
         pauseModalObject.SetActive(nextState);
         if (nextState)
         {
+            // Đưa host và modal lên cuối danh sách con để vẽ đè lên toàn bộ UI trận đấu
             transform.SetAsLastSibling();
             pauseModalObject.transform.SetAsLastSibling();
         }
     }
 
+    /// <summary>
+    /// Ẩn hộp thoại Tạm Dừng (nếu đang mở) và mở trực tiếp cửa sổ Cài Đặt theo ngữ cảnh Combat.
+    /// </summary>
     public void OpenSettingsDirect()
     {
         AudioManager.ResolveInstance().PlayButtonClick();
@@ -89,6 +112,9 @@ public class PauseMenuUI : MonoBehaviour
         SettingsModalUI.ToggleOrCreate(canvasTransform, SettingsModalUI.SettingsContext.Combat);
     }
 
+    /// <summary>
+    /// Ẩn hộp thoại Tạm Dừng (nếu đang mở) và mở cửa sổ Bách Khoa Xúc Xắc (DiceCodexModalUI).
+    /// </summary>
     public void OpenCodex()
     {
         AudioManager.ResolveInstance().PlayButtonClick();
@@ -96,6 +122,10 @@ public class PauseMenuUI : MonoBehaviour
         DiceCodexModalUI.ToggleOrCreate(canvasTransform);
     }
 
+    /// <summary>
+    /// Xây dựng cụm 3 nút truy cập nhanh ở góc phải trên màn hình chiến đấu:
+    /// Bách Khoa, Cài Đặt (kèm icon bánh răng) và Menu Tạm Dừng [ESC].
+    /// </summary>
     private void BuildTopRightQuickButtons()
     {
         // 1. Nút mở Bách Khoa Xúc Xắc (Codex)
@@ -141,15 +171,16 @@ public class PauseMenuUI : MonoBehaviour
         });
     }
 
+    /// <summary>
+    /// Xây dựng lớp phủ tối toàn màn hình và hộp thoại Tạm Dừng gồm 5 nút chức năng:
+    /// Tiếp tục chiến đấu, Cài đặt, Bách khoa, Chơi lại từ đầu và Về Màn Hình Chính.
+    /// </summary>
     private void BuildPauseModal()
     {
+        // Lớp phủ nền tối (nhấp ra ngoài hộp thoại sẽ tự đóng)
         pauseModalObject = new GameObject("PauseModalOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
         pauseModalObject.transform.SetParent(transform, false);
-        RectTransform rt = pauseModalObject.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
+        UIBuilder.FullFill(pauseModalObject.GetComponent<RectTransform>());
 
         pauseModalObject.GetComponent<Image>().color = new Color(0.02f, 0.02f, 0.05f, 0.82f);
 
@@ -161,6 +192,7 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
         });
 
+        // Hộp thoại chính ở giữa màn hình (Button không chuyển màu dùng để chặn click xuyên ra nền)
         GameObject box = new GameObject("PauseDialog", typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
         box.transform.SetParent(pauseModalObject.transform, false);
         RectTransform boxRt = box.GetComponent<RectTransform>();
@@ -177,6 +209,7 @@ public class PauseMenuUI : MonoBehaviour
         ol.effectColor = new Color(0.92f, 0.75f, 0.25f, 0.95f);
         ol.effectDistance = new Vector2(2f, -2f);
 
+        // Tiêu đề hộp thoại Tạm Dừng
         GameObject titleGo = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
         titleGo.transform.SetParent(box.transform, false);
         RectTransform tRt = titleGo.GetComponent<RectTransform>();
@@ -190,7 +223,7 @@ public class PauseMenuUI : MonoBehaviour
         tTmp.color = new Color(1f, 0.86f, 0.32f, 1f);
         tTmp.raycastTarget = false;
 
-        // 1. Tiếp tục
+        // 1. Nút Tiếp tục chiến đấu
         Button resumeBtn = CreateButton(
             box.transform,
             "ResumeButton",
@@ -206,7 +239,7 @@ public class PauseMenuUI : MonoBehaviour
             TogglePauseModal();
         });
 
-        // 2. Cài đặt Âm thanh & Game
+        // 2. Nút mở Cài đặt Âm thanh & Hiển thị
         Button settingsBtn = CreateButton(
             box.transform,
             "SettingsInPauseButton",
@@ -220,7 +253,7 @@ public class PauseMenuUI : MonoBehaviour
         SettingsModalUI.AttachGearIconToButton(settingsBtn, new Color(0.98f, 0.82f, 0.34f, 1f), 19f, 18f);
         settingsBtn.onClick.AddListener(OpenSettingsDirect);
 
-        // 3. Xem Bách Khoa Xúc Xắc & Túi Đồ
+        // 3. Nút xem Bách Khoa Xúc Xắc & Túi Đồ
         Button codexBtn = CreateButton(
             box.transform,
             "CodexInPauseButton",
@@ -232,7 +265,7 @@ public class PauseMenuUI : MonoBehaviour
             15f);
         codexBtn.onClick.AddListener(OpenCodex);
 
-        // 4. Chơi lại từ đầu (Restart Run)
+        // 4. Nút Chơi lại từ đầu (Restart Run)
         Button restartBtn = CreateButton(
             box.transform,
             "RestartRunButton",
@@ -248,10 +281,10 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.StartNewRun();
-            else SceneManager.LoadScene("CombatScene");
+            else SceneManager.LoadScene(SceneNames.CombatScene);
         });
 
-        // 5. Về Menu Chính
+        // 5. Nút Về Menu Chính
         Button mainMenuBtn = CreateButton(
             box.transform,
             "ReturnMainMenuButton",
@@ -267,12 +300,26 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.LoadMainMenu();
-            else SceneManager.LoadScene("MainMenu");
+            else SceneManager.LoadScene(SceneNames.MainMenu);
         });
 
+        // Mặc định ẩn hộp thoại Pause sau khi khởi tạo xong
         pauseModalObject.SetActive(false);
     }
 
+    /// <summary>
+    /// Hàm trợ giúp tạo nút bấm có viền và hỗ trợ đệm lề trái cho chữ (khi nút có gắn icon bên trái).
+    /// </summary>
+    /// <param name="parent">Transform cha chứa nút.</param>
+    /// <param name="name">Tên GameObject của nút.</param>
+    /// <param name="label">Nội dung chữ hiển thị trên nút.</param>
+    /// <param name="anchoredPos">Vị trí neo (anchoredPosition).</param>
+    /// <param name="size">Kích thước nút (width, height).</param>
+    /// <param name="bgColor">Màu nền nút.</param>
+    /// <param name="borderColor">Màu viền Outline của nút.</param>
+    /// <param name="fontSize">Cỡ chữ của nhãn.</param>
+    /// <param name="leftTextPadding">Khoảng đệm lề trái cộng thêm cho nhãn chữ (mặc định 0f).</param>
+    /// <returns>Component Button vừa tạo.</returns>
     private Button CreateButton(
         Transform parent,
         string name,
@@ -284,38 +331,12 @@ public class PauseMenuUI : MonoBehaviour
         float fontSize,
         float leftTextPadding = 0f)
     {
-        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.GetComponent<RectTransform>();
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-
-        Image img = go.GetComponent<Image>();
-        img.color = bgColor;
-
-        Outline ol = go.GetComponent<Outline>();
-        ol.effectColor = borderColor;
-        ol.effectDistance = new Vector2(1.5f, -1.5f);
-
-        Button btn = go.GetComponent<Button>();
-        btn.targetGraphic = img;
-
-        GameObject txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-        txtGo.transform.SetParent(go.transform, false);
-        RectTransform txtRt = txtGo.GetComponent<RectTransform>();
-        txtRt.anchorMin = Vector2.zero;
-        txtRt.anchorMax = Vector2.one;
-        txtRt.offsetMin = new Vector2(6f + leftTextPadding, 2f);
-        txtRt.offsetMax = new Vector2(-6f, -2f);
-
-        TextMeshProUGUI tmp = txtGo.GetComponent<TextMeshProUGUI>();
-        tmp.text = label;
-        tmp.fontSize = fontSize;
-        tmp.fontStyle = FontStyles.Bold;
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color = Color.white;
-        tmp.raycastTarget = false;
-
+        Button btn = UIBuilder.CreateButton(parent, name, label, anchoredPos, size, bgColor, borderColor, Color.white, fontSize, null, out TextMeshProUGUI tmp);
+        if (leftTextPadding > 0f && tmp != null)
+        {
+            // Dịch vùng chữ sang phải để chừa chỗ cho biểu tượng bánh răng
+            tmp.rectTransform.offsetMin = new Vector2(6f + leftTextPadding, 3f);
+        }
         return btn;
     }
 }

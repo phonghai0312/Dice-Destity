@@ -1,15 +1,23 @@
-using static StageMapRoute;
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
-using System.Collections;
-using System.Collections.Generic;
+using static StageMapRoute; // Nhập tĩnh tọa độ các ải, điểm checkpoint và mảng waypoint đường nối từ StageMapRoute
+using TMPro; // Thư viện TextMeshPro hiển thị văn bản UI (TextMeshProUGUI, TextAlignmentOptions)
+using UnityEngine; // Thư viện lõi của Unity (Canvas, GameObject, Transform, RectTransform, Image, Sprite, Texture2D, Vector2, Color, Mathf, Quaternion, HideFlags)
+using UnityEngine.UI; // Thư viện UI của Unity (CanvasScaler, GraphicRaycaster, Image, Button, Outline)
+using UnityEngine.SceneManagement; // Thư viện chuyển đổi Scene của Unity (SceneManager)
+using System.Collections.Generic; // Thư viện danh sách tổng quát (List)
 
+/// <summary>
+/// Phần dựng giao diện (View / Layout) của partial class StageMapController:
+/// khởi tạo toàn bộ cây UI Bản Đồ Ải gồm nền bản đồ, tuyến đường nối, 3 nút ải, quân cờ Hiệp Sĩ,
+/// thanh tiêu đề đỉnh, bảng điều khiển đáy, khung Gothic và hộp thoại vinh danh chiến thắng.
+/// </summary>
 public partial class StageMapController
 {
+    /// <summary>
+    /// Tìm hoặc tạo mới Canvas 1920x1080, xóa nhánh StageMapRoot cũ (nếu có) và dựng mới toàn bộ 8 lớp giao diện của Bản Đồ Ải.
+    /// </summary>
     private void BuildOrRefreshMapSceneUI()
     {
+        // Tìm Canvas sẵn có; nếu chưa có thì khởi tạo Canvas ScreenSpaceOverlay tỷ lệ chuẩn 1920x1080
         rootCanvas = FindAnyObjectByType<Canvas>();
         if (rootCanvas == null)
         {
@@ -23,18 +31,20 @@ public partial class StageMapController
             cvGo.AddComponent<GraphicRaycaster>();
         }
 
+        // Hủy cây UI cũ trước khi dựng lại để tránh trùng lặp đối tượng
         Transform existingRoot = rootCanvas.transform.Find("StageMapRoot");
         if (existingRoot != null)
         {
             Destroy(existingRoot.gameObject);
         }
 
+        // Làm rỗng các danh sách theo dõi UI động trước khi nạp lại
         stageNodeObjects.Clear();
         stageNodeOutlines.Clear();
-        stageNodeStatusLabels.Clear();
         pathSegmentImages1To2.Clear();
         pathSegmentImages2To3.Clear();
 
+        // Tạo nút gốc StageMapRoot phủ kín toàn màn hình
         GameObject mapRoot = new GameObject("StageMapRoot");
         mapRoot.transform.SetParent(rootCanvas.transform, false);
         RectTransform rootRt = mapRoot.AddComponent<RectTransform>();
@@ -64,7 +74,7 @@ public partial class StageMapController
         // 4. Quân cờ Hiệp Sĩ (Hero Token) đứng trên Bản Đồ
         BuildHeroToken(mapRoot.transform);
 
-        // 5. Thanh Header Đỉnh (Tiêu đề, Máu Hiệp Sĩ, Lượt Rèn, Bách Khoa, Menu)
+        // 5. Thanh Header Đỉnh (Tiêu đề, Máu Hiệp Sĩ, Lượt Rèn, Bách Khoa, Cài Đặt, Menu)
         BuildTopHeaderBar(mapRoot.transform);
 
         // 6. Bảng Điều Khiển Đáy (Khung thông tin Ải bên trái + Cụm 3 nút hành động bên phải)
@@ -80,6 +90,10 @@ public partial class StageMapController
         }
     }
 
+    /// <summary>
+    /// Dựng lớp ảnh nền bản đồ thế giới và lớp phủ tối mờ dịu mắt (vignette) để làm nổi bật các nút ải.
+    /// </summary>
+    /// <param name="parent">Transform gốc StageMapRoot.</param>
     private void BuildMapBackground(Transform parent)
     {
         EnsureMapBackgroundSprite();
@@ -96,6 +110,7 @@ public partial class StageMapController
         }
         else
         {
+            // Màu nền tím đen dự phòng nếu không tải được ảnh nền
             bgImg.color = new Color(0.08f, 0.06f, 0.12f, 1f);
         }
         bgImg.raycastTarget = false;
@@ -109,6 +124,9 @@ public partial class StageMapController
         vigImg.raycastTarget = false;
     }
 
+    /// <summary>
+    /// Đảm bảo mapBackgroundSprite có dữ liệu bằng cách nạp tự động từ AssetDatabase (trong Editor) hoặc đọc trực tiếp file ảnh từ ổ đĩa.
+    /// </summary>
     private void EnsureMapBackgroundSprite()
     {
 #if UNITY_EDITOR
@@ -123,6 +141,11 @@ public partial class StageMapController
             mapBackgroundSprite = LoadSpriteFromFile("Assets/Art/Backgrounds/Maps/World_Map_Overworld.png");
     }
 
+    /// <summary>
+    /// Đọc file ảnh PNG/JPG trực tiếp từ đường dẫn đĩa và chuyển đổi thành đối tượng Sprite runtime.
+    /// </summary>
+    /// <param name="path">Đường dẫn tệp ảnh cần nạp.</param>
+    /// <returns>Sprite tạo từ file nếu thành công; ngược lại trả về null.</returns>
     private static Sprite LoadSpriteFromFile(string path)
     {
         if (!System.IO.File.Exists(path)) return null;
@@ -132,13 +155,23 @@ public partial class StageMapController
             Texture2D tex = new Texture2D(2, 2);
             if (tex.LoadImage(bytes))
             {
-                return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                tex.hideFlags = HideFlags.HideAndDontSave;
+                Sprite s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                s.hideFlags = HideFlags.HideAndDontSave;
+                return s;
             }
+            Destroy(tex);
         }
         catch { }
         return null;
     }
 
+    /// <summary>
+    /// Vẽ các chấm tròn đá cổ ngữ nối giữa từng cặp điểm waypoint liên tiếp và lưu tham chiếu Image vào danh sách để đổi màu theo tiến độ.
+    /// </summary>
+    /// <param name="parent">Transform lớp RoadsLayer.</param>
+    /// <param name="waypoints">Mảng tọa độ các điểm gấp khúc của tuyến đường.</param>
+    /// <param name="segmentList">Danh sách lưu các Image chấm đường để cập nhật màu động.</param>
     private void BuildRoadSegments(Transform parent, Vector2[] waypoints, List<Image> segmentList)
     {
         if (waypoints == null || waypoints.Length < 2) return;
@@ -151,7 +184,7 @@ public partial class StageMapController
             float dist = diff.magnitude;
             float angle = Mathf.Atan2(diff.y, diff.x) * Mathf.Rad2Deg;
 
-            // Vẽ các chấm đá cổ ngữ màu vàng hổ phách sáng dọc theo đường đi
+            // Vẽ các chấm đá cổ ngữ màu vàng hổ phách sáng cách nhau khoảng 34px dọc theo đường đi
             int steps = Mathf.Max(2, Mathf.RoundToInt(dist / 34f));
             for (int s = 1; s < steps; s++)
             {
@@ -166,7 +199,7 @@ public partial class StageMapController
                 dotRt.localRotation = Quaternion.Euler(0f, 0f, angle);
 
                 Image dotImg = dotGo.AddComponent<Image>();
-                dotImg.sprite = cachedCircleSprite;
+                dotImg.sprite = ProceduralUISprites.GetSharpCircleSprite();
                 dotImg.color = new Color(0.98f, 0.74f, 0.25f, 0.95f);
                 dotImg.raycastTarget = false;
 
@@ -179,6 +212,11 @@ public partial class StageMapController
         }
     }
 
+    /// <summary>
+    /// Tạo biểu tượng điểm mốc giao tranh (song kiếm kèm mũi tên chỉ xuống) tại vị trí chỉ định trên tuyến đường.
+    /// </summary>
+    /// <param name="parent">Transform lớp RoadsLayer.</param>
+    /// <param name="pos">Tọa độ neo của điểm mốc chiến đấu.</param>
     private void BuildCombatCheckpointMarker(Transform parent, Vector2 pos)
     {
         GameObject cpGo = new GameObject("CombatCheckpointMarker");
@@ -188,7 +226,7 @@ public partial class StageMapController
         rt.sizeDelta = new Vector2(46f, 46f);
 
         Image bg = cpGo.AddComponent<Image>();
-        bg.sprite = cachedCircleSprite;
+        bg.sprite = ProceduralUISprites.GetSharpCircleSprite();
         bg.color = new Color(0.18f, 0.12f, 0.06f, 0.98f);
         bg.raycastTarget = false;
 
@@ -198,10 +236,20 @@ public partial class StageMapController
 
         CreateTMPChild(cpGo.transform, "CrossedSwords", "⚔", Vector2.zero, new Vector2(40f, 40f), 22f, new Color(1f, 0.88f, 0.45f, 1f));
 
-        // Mũi tên nhỏ chỉ xuống
+        // Mũi tên nhỏ chỉ xuống ngay bên dưới vòng tròn mốc
         CreateTMPChild(cpGo.transform, "DownArrow", "▼", new Vector2(0f, -28f), new Vector2(24f, 20f), 13f, new Color(1f, 0.82f, 0.25f, 0.95f));
     }
 
+    /// <summary>
+    /// Xây dựng một Nút Ải (Stage Node) tương tác trên bản đồ gồm vòng tròn viền màu, ảnh chân dung kẻ địch,
+    /// huy hiệu Boss (nếu là ải 3) và bảng tên ải bên dưới.
+    /// </summary>
+    /// <param name="parent">Transform lớp NodesLayer.</param>
+    /// <param name="stageNumber">Chỉ số ải (1, 2 hoặc 3).</param>
+    /// <param name="pos">Tọa độ đặt nút ải trên bản đồ.</param>
+    /// <param name="stageTitle">Chuỗi tên ải hiển thị trên bảng tên bên dưới.</param>
+    /// <param name="enemyPortrait">Sprite chân dung kẻ địch của ải.</param>
+    /// <param name="isBoss">True nếu là ải Boss cuối (kích thước lớn hơn và có huy hiệu đỏ trên đỉnh).</param>
     private void BuildStageNode(
         Transform parent,
         int stageNumber,
@@ -214,11 +262,12 @@ public partial class StageMapController
         nodeGo.transform.SetParent(parent, false);
         RectTransform rt = nodeGo.AddComponent<RectTransform>();
         rt.anchoredPosition = pos;
+        // Nút Boss lớn hơn (146x146) so với ải thường (124x124)
         Vector2 nodeSize = isBoss ? new Vector2(146f, 146f) : new Vector2(124f, 124f);
         rt.sizeDelta = nodeSize;
 
         Image outerRing = nodeGo.AddComponent<Image>();
-        outerRing.sprite = cachedCircleSprite;
+        outerRing.sprite = ProceduralUISprites.GetSharpCircleSprite();
         Color nodeRingColor = stageNumber == 1
             ? new Color(0.25f, 0.95f, 0.55f, 1f) // Ải 1: Viền Xanh Ngọc Emerald
             : (stageNumber == 2
@@ -231,6 +280,7 @@ public partial class StageMapController
         nodeOl.effectColor = nodeRingColor;
         nodeOl.effectDistance = new Vector2(3.5f, -3.5f);
 
+        // Ghi nhận chỉ số ải vào biến cục bộ để gán vào sự kiện click
         int capturedStage = stageNumber;
         Button btn = nodeGo.AddComponent<Button>();
         btn.targetGraphic = outerRing;
@@ -252,7 +302,7 @@ public partial class StageMapController
         }
         else
         {
-            portraitImg.sprite = cachedCircleSprite;
+            portraitImg.sprite = ProceduralUISprites.GetSharpCircleSprite();
             portraitImg.color = new Color(0.45f, 0.12f, 0.15f, 1f);
         }
         portraitImg.raycastTarget = false;
@@ -289,7 +339,7 @@ public partial class StageMapController
             new Color(0.08f, 0.07f, 0.10f, 0.96f),
             new Color(0.65f, 0.50f, 0.25f, 0.85f));
 
-        Component titleTmp = CreateTMPChild(
+        CreateTMPChild(
             titlePlate.transform,
             "StageNameText",
             stageTitle,
@@ -300,9 +350,13 @@ public partial class StageMapController
 
         stageNodeObjects.Add(nodeGo);
         stageNodeOutlines.Add(nodeOl);
-        stageNodeStatusLabels.Add(titleTmp);
     }
 
+    /// <summary>
+    /// Xây dựng quân cờ Hiệp Sĩ (HeroMapToken) gồm vòng hào quang vàng, khung tròn viền vàng,
+    /// ảnh đại diện Hiệp Sĩ và nhãn "HIỆP SĨ" phía trên.
+    /// </summary>
+    /// <param name="parent">Transform gốc StageMapRoot.</param>
     private void BuildHeroToken(Transform parent)
     {
         GameObject heroGo = new GameObject("HeroMapToken");
@@ -318,7 +372,7 @@ public partial class StageMapController
         haloRt.anchoredPosition = Vector2.zero;
         haloRt.sizeDelta = new Vector2(108f, 108f);
         heroHaloImage = haloGo.AddComponent<Image>();
-        heroHaloImage.sprite = cachedCircleSprite;
+        heroHaloImage.sprite = ProceduralUISprites.GetSharpCircleSprite();
         heroHaloImage.color = new Color(1f, 0.85f, 0.25f, 0.35f);
         heroHaloImage.raycastTarget = false;
 
@@ -330,7 +384,7 @@ public partial class StageMapController
         tokenBgRt.sizeDelta = new Vector2(88f, 88f);
 
         Image tokenBgImg = tokenBgGo.AddComponent<Image>();
-        tokenBgImg.sprite = cachedCircleSprite;
+        tokenBgImg.sprite = ProceduralUISprites.GetSharpCircleSprite();
         tokenBgImg.color = new Color(0.10f, 0.18f, 0.32f, 0.98f);
         tokenBgImg.raycastTarget = false;
 
@@ -354,7 +408,7 @@ public partial class StageMapController
         }
         else
         {
-            sprImg.sprite = cachedCircleSprite;
+            sprImg.sprite = ProceduralUISprites.GetSharpCircleSprite();
             sprImg.color = new Color(0.3f, 0.75f, 1f, 1f);
         }
         sprImg.raycastTarget = false;
@@ -378,6 +432,11 @@ public partial class StageMapController
             new Color(1f, 0.92f, 0.55f, 1f));
     }
 
+    /// <summary>
+    /// Xây dựng Thanh Tiêu Đề Đỉnh (TopHeaderBar) chứa tên bản đồ bên trái và cụm trạng thái/nút nhanh bên phải
+    /// (HP Hiệp Sĩ, Lượt Rèn, Bách Khoa, Cài Đặt [ESC], Menu Chính).
+    /// </summary>
+    /// <param name="parent">Transform gốc StageMapRoot.</param>
     private void BuildTopHeaderBar(Transform parent)
     {
         GameObject topBar = new GameObject("TopHeaderBar");
@@ -415,7 +474,7 @@ public partial class StageMapController
             new Vector2(640f, 32f),
             18f,
             new Color(0.92f, 0.88f, 0.78f, 1f),
-            align: 513); // MiddleLeft
+            align: TextAlignmentOptions.MidlineLeft);
 
         // --- CỤM ĐIỀU KHIỂN BÊN PHẢI ---
         // 1. Nút Menu Chính ở góc ngoài cùng bên phải
@@ -474,7 +533,7 @@ public partial class StageMapController
             new Color(1f, 0.90f, 0.55f, 1f),
             13.5f);
         forgeHeaderBtn.onClick.AddListener(OnOpenForgeClicked);
-        forgeHeaderButtonLabel = forgeHeaderBtn.GetComponentInChildren(tmpType);
+        forgeHeaderButtonLabel = forgeHeaderBtn.GetComponentInChildren<TextMeshProUGUI>();
 
         // 5. Huy hiệu Máu Hiệp Sĩ (Xanh lá)
         GameObject hpBox = CreatePillPanel(
@@ -495,6 +554,11 @@ public partial class StageMapController
             new Color(0.65f, 1f, 0.75f, 1f));
     }
 
+    /// <summary>
+    /// Xây dựng Thanh Điều Khiển Đáy (BottomControlBar) gồm Cột Trái (Thẻ thông tin ải &amp; 3 biểu tượng đặc trưng)
+    /// và Cột Phải (Cụm 3 nút hành động: Rèn Xúc Xắc, Di Chuyển Đến Ải, Tiến Tới &amp; Đánh Ải).
+    /// </summary>
+    /// <param name="parent">Transform gốc StageMapRoot.</param>
     private void BuildBottomControlPanel(Transform parent)
     {
         GameObject bottomBar = new GameObject("BottomControlBar");
@@ -534,18 +598,18 @@ public partial class StageMapController
             new Color(0.08f, 0.07f, 0.11f, 0.96f),
             new Color(0.42f, 0.35f, 0.25f, 0.85f));
 
-        // Line 1: Tên Ải & Tên Quái
+        // Dòng 1: Tên Ải & Tên Quái
         stageDetailTitleLabel = CreateTMPChild(
             infoCard.transform,
             "StageDetailTitle",
-            "ẢI 1: CỬA RỪNG NGUYÊN RỦA - GOBLIN SCOUT",
+            "ẢI 1: CỬA RỪNG NGUYỀN RỦA - GOBLIN SCOUT",
             new Vector2(-10f, 38f),
             new Vector2(1000f, 30f),
             18.5f,
             new Color(0.96f, 0.92f, 0.84f, 1f),
-            align: 513); // MiddleLeft
+            align: TextAlignmentOptions.MidlineLeft);
 
-        // Line 2: Số ải: 3    Ải đã qua: 1
+        // Dòng 2: Tổng số ải và số ải đã qua
         stageProgressLabel = CreateTMPChild(
             infoCard.transform,
             "StageProgressText",
@@ -554,9 +618,9 @@ public partial class StageMapController
             new Vector2(1000f, 26f),
             15f,
             new Color(0.85f, 0.85f, 0.88f, 0.95f),
-            align: 513);
+            align: TextAlignmentOptions.MidlineLeft);
 
-        // Line 3: Đặc trưng: [⚔] [🛡] [🔨]
+        // Dòng 3: Nhãn và 3 biểu tượng đặc trưng [⚔] [🛡] [🔨]
         CreateTMPChild(
             infoCard.transform,
             "TraitsLabel",
@@ -565,9 +629,8 @@ public partial class StageMapController
             new Vector2(100f, 26f),
             14.5f,
             new Color(0.75f, 0.75f, 0.80f, 0.9f),
-            align: 513);
+            align: TextAlignmentOptions.MidlineLeft);
 
-        // 3 Icon Badges
         // Badge 1: Sword (Sát thương)
         GameObject b1 = CreatePillPanel(
             infoCard.transform,
@@ -607,7 +670,7 @@ public partial class StageMapController
         acRt.anchoredPosition = new Vector2(552f, 85f);
         acRt.sizeDelta = new Vector2(760f, 140f);
 
-        // 1. Nút Rèn Xúc Xắc Ngay (Top Wide Button)
+        // 1. Nút Rèn Xúc Xắc Ngay (nút rộng phía trên)
         openForgeButton = CreateStyledButton(
             actionCluster.transform,
             "OpenForgeButton",
@@ -621,7 +684,7 @@ public partial class StageMapController
         openForgeButton.onClick.AddListener(OnOpenForgeClicked);
         openForgeGlowOutlineImg = openForgeButton.GetComponent<Image>();
 
-        // 2. Nút Di Chuyển Đến Ải (Bottom-Left Blue Button)
+        // 2. Nút Di Chuyển Đến Ải (nút xanh bên dưới-trái)
         moveNextStageButton = CreateStyledButton(
             actionCluster.transform,
             "MoveNextStageButton",
@@ -634,7 +697,7 @@ public partial class StageMapController
             15.5f);
         moveNextStageButton.onClick.AddListener(OnMoveToNextStageClicked);
 
-        // 3. Nút Tiến Tới & Đánh Ải (Bottom-Right Red Button)
+        // 3. Nút Tiến Tới & Đánh Ải (nút đỏ bên dưới-phải)
         enterCombatButton = CreateStyledButton(
             actionCluster.transform,
             "EnterCombatButton",
@@ -647,7 +710,7 @@ public partial class StageMapController
             16f);
         enterCombatButton.onClick.AddListener(OnEnterCombatClicked);
 
-        // Hiệu ứng ngọn lửa nhỏ trên nút đỏ
+        // Hiệu ứng ngọn lửa nhỏ trang trí trên nút đỏ
         CreateTMPChild(
             enterCombatButton.transform,
             "FlameSparkle",
@@ -658,20 +721,25 @@ public partial class StageMapController
             new Color(1f, 0.85f, 0.4f, 0.85f));
     }
 
+    /// <summary>
+    /// Tạo các huy hiệu trang trí Gothic (⚜) tại chính giữa mép trên và mép dưới khung màn hình.
+    /// </summary>
+    /// <param name="parent">Transform gốc StageMapRoot.</param>
     private void BuildScreenGothicFrame(Transform parent)
     {
         GameObject frameGo = new GameObject("ScreenGothicFrame");
         frameGo.transform.SetParent(parent, false);
         FullFill(frameGo.AddComponent<RectTransform>());
 
-        Outline ol = frameGo.AddComponent<Outline>();
-        ol.effectColor = new Color(0.35f, 0.28f, 0.20f, 0.75f);
-        ol.effectDistance = new Vector2(2f, -2f);
-
         CreateTMPChild(frameGo.transform, "TopCrest", "⚜", new Vector2(0f, 532f), new Vector2(30f, 24f), 14f, new Color(0.65f, 0.52f, 0.32f, 0.9f));
         CreateTMPChild(frameGo.transform, "BottomCrest", "⚜", new Vector2(0f, -532f), new Vector2(30f, 24f), 14f, new Color(0.65f, 0.52f, 0.32f, 0.9f));
     }
 
+    /// <summary>
+    /// Xây dựng hộp thoại Vinh Danh Chiến Thắng phủ toàn màn hình khi người chơi đã chinh phục xong cả 3 ải,
+    /// kèm hai lựa chọn: Chơi lại từ đầu (New Run) hoặc Đóng để tiếp tục xem bản đồ &amp; Lò Rèn.
+    /// </summary>
+    /// <param name="parent">Transform gốc StageMapRoot.</param>
     private void BuildRunVictoryBanner(Transform parent)
     {
         GameObject modalGo = new GameObject("VictoryMapModal");
@@ -681,6 +749,7 @@ public partial class StageMapController
         Image backdrop = modalGo.AddComponent<Image>();
         backdrop.color = new Color(0.02f, 0.01f, 0.04f, 0.78f);
 
+        // Hộp thoại chính chứa nội dung chúc mừng
         GameObject box = CreatePillPanel(
             modalGo.transform,
             "VictoryDialogBox",
@@ -707,6 +776,7 @@ public partial class StageMapController
             18f,
             new Color(0.92f, 0.94f, 0.98f, 1f));
 
+        // Nút Chơi Lại Từ Đầu (New Run)
         Button newRunBtn = CreateStyledButton(
             box.transform,
             "VictoryNewRunButton",
@@ -720,9 +790,10 @@ public partial class StageMapController
         newRunBtn.onClick.AddListener(() =>
         {
             if (GameManager.Instance != null) GameManager.Instance.StartNewRun();
-            else SceneManager.LoadScene("CombatScene");
+            else SceneManager.LoadScene(SceneNames.CombatScene);
         });
 
+        // Nút đóng hộp thoại để tiếp tục tham quan Bản Đồ và Lò Rèn
         Button closeModalBtn = CreateStyledButton(
             box.transform,
             "VictoryInspectMapButton",
@@ -735,8 +806,4 @@ public partial class StageMapController
             16f);
         closeModalBtn.onClick.AddListener(() => modalGo.SetActive(false));
     }
-
-    // =========================================================================
-    // 3. CẬP NHẬT TRẠNG THÁI HIỂN THỊ CÁC NÚT ẢI, ĐƯỜNG ĐI & PANEL ĐIỀU KHIỂN
-    // =========================================================================
 }

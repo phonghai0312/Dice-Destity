@@ -1,35 +1,39 @@
-using UnityEngine;
-using System;
-using System.Collections.Generic;
+using UnityEngine; // Thư viện lõi Unity: cung cấp MonoBehaviour và Debug.Log.
+using System.Collections.Generic; // Cung cấp cấu trúc ngăn xếp Stack<T> để triển khai Command Pattern (LIFO).
 
 /// <summary>
-/// CommandManager — Quản lý Command Stack cho phép Undo các bước kéo thả/sử dụng xúc xắc trước khi bấm End Turn.
+/// CommandManager — Quản lý ngăn xếp lệnh (Command Stack) theo cơ chế LIFO,
+/// cho phép người chơi Hoàn tác (Undo) các bước kéo thả xúc xắc hoặc dùng kỹ năng trước khi bấm End Turn.
 /// </summary>
 public class CommandManager : MonoBehaviour
 {
-    private readonly Stack<string> commandStack = new Stack<string>();
+    /// <summary>Ngăn xếp lưu trữ lịch sử các hành động đã thực hiện trong lượt hiện tại.</summary>
     private readonly Stack<CombatCommandRecord> actionRecords = new Stack<CombatCommandRecord>();
 
-    public event Action<int> OnStackCountChanged;
-
+    /// <summary>Số lượng hành động hiện có thể hoàn tác (Undo) trong lượt.</summary>
     public int UndoCount => actionRecords.Count;
 
+    /// <summary>
+    /// Đẩy một bản ghi hành động (kèm snapshot trạng thái trước đó của Hiệp Sĩ & Quái vật) vào ngăn xếp lịch sử.
+    /// </summary>
+    /// <param name="record">Bản ghi lệnh chiến đấu cần lưu để phục vụ hoàn tác.</param>
     public void RecordDiceAction(CombatCommandRecord record)
     {
         actionRecords.Push(record);
-        commandStack.Push(record.description);
         Debug.Log($"[CommandManager] Đã ghi lệnh: {record.description} (Undo khả dụng: {actionRecords.Count})");
-        OnStackCountChanged?.Invoke(actionRecords.Count);
     }
 
+    /// <summary>
+    /// Lấy ra (pop) hành động gần nhất khỏi ngăn xếp để hoàn tác.
+    /// </summary>
+    /// <param name="record">Bản ghi lệnh vừa lấy ra (hoặc default nếu ngăn xếp rỗng).</param>
+    /// <returns>True nếu có lệnh để hoàn tác; False nếu lịch sử đang trống.</returns>
     public bool TryPopLastDiceAction(out CombatCommandRecord record)
     {
         if (actionRecords.Count > 0)
         {
             record = actionRecords.Pop();
-            if (commandStack.Count > 0) commandStack.Pop();
             Debug.Log($"[CommandManager] Hoàn tác (Undo): {record.description} (Còn lại: {actionRecords.Count})");
-            OnStackCountChanged?.Invoke(actionRecords.Count);
             return true;
         }
 
@@ -37,32 +41,17 @@ public class CommandManager : MonoBehaviour
         return false;
     }
 
-    public void ExecuteCommand(string command)
-    {
-        commandStack.Push(command);
-        Debug.Log($"[CommandManager] Executed: {command}. Stack count: {commandStack.Count}");
-    }
-
-    public void UndoLastCommand()
-    {
-        if (commandStack.Count > 0)
-        {
-            string cmd = commandStack.Pop();
-            Debug.Log($"[CommandManager] Undo: {cmd}. Stack count: {commandStack.Count}");
-        }
-        else
-        {
-            Debug.Log("[CommandManager] Nothing to undo.");
-        }
-    }
-
+    /// <summary>
+    /// Xóa toàn bộ lịch sử hành động hiện tại (dùng khi bắt đầu hiệp mới hoặc chốt lượt).
+    /// </summary>
     public void ClearHistory()
     {
-        commandStack.Clear();
         actionRecords.Clear();
-        OnStackCountChanged?.Invoke(0);
     }
 
+    /// <summary>
+    /// Chốt lượt hành động của người chơi: ghi log chuyển pha sang EnemyExecution và xóa lịch sử Undo.
+    /// </summary>
     public void EndTurn()
     {
         Debug.Log("[CommandManager] Turn Ended. State transitions to EnemyExecution.");

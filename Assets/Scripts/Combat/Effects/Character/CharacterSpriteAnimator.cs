@@ -1,71 +1,177 @@
-using static CharacterEffectSprites;
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
+using static CharacterEffectSprites; // Nhập trực tiếp hàm EnsureProceduralSprites để khởi tạo sẵn các sprite hiệu ứng
+using System; // Cung cấp kiểu delegate Action cho các callback va chạm / đạt đỉnh động tác
+using System.Collections; // Cung cấp giao diện IEnumerator cho các Coroutine hoạt ảnh chiến đấu
+using System.Collections.Generic; // Cung cấp List<T> để theo dõi các Coroutine và GameObject VFX tạm
+using UnityEngine; // Cung cấp MonoBehaviour, SpriteRenderer, Transform, Vector3, Quaternion, Color, Mathf, Time, RectTransform, Coroutine
+using UnityEngine.UI; // Cung cấp component Image để hỗ trợ diễn hoạt nhân vật hiển thị trên UI Canvas
 
 /// <summary>
-/// CharacterSpriteAnimator — Hệ thống hoạt ảnh hành động chiến đấu cho Hiệp Sĩ & Quái Vật:
-/// - Nhún nhún thở tự nhiên (Idle Bobbing / Squash & Stretch)
-/// - Chém thường & Trọng kích (Slash / Heavy Cleave + Vệt kiếm VFX)
+/// CharacterSpriteAnimator — Hệ thống hoạt ảnh hành động chiến đấu cho Hiệp Sĩ &amp; Quái Vật:
+/// - Nhún nhún thở tự nhiên (Idle Bobbing / Squash &amp; Stretch)
+/// - Chém thường &amp; Trọng kích (Slash / Heavy Cleave + Vệt kiếm VFX)
 /// - Hút máu (Vampiric Slash + Hạt huyết khí bay về hồi phục)
-/// - Gồng hồi máu & Thanh tẩy (Heal / Purify Power-up + Vòng hào quang năng lượng)
-/// - Dựng khiên phòng thủ & Bất khuất (Guard Brace + Lá chắn quang học)
+/// - Gồng hồi máu &amp; Thanh tẩy (Heal / Purify Power-up + Vòng hào quang năng lượng)
+/// - Dựng khiên phòng thủ &amp; Bất khuất (Guard Brace + Lá chắn quang học)
 /// - Đâm độc (Venom Thrust + Vụ nổ độc tím)
 /// - Giáng sấm gây choáng (Thunder Shock + Tia sét vàng)
 /// - Gồng cuồng nộ (Enrage Roar cho Quái vật tích tụ sức mạnh)
-/// - Trượt đòn (Miss / Blank Fumble) & Nhận sát thương (Knockback + Hit Flash)
+/// - Trượt đòn (Miss / Blank Fumble) &amp; Nhận sát thương (Knockback + Hit Flash)
 /// </summary>
-public class CharacterSpriteAnimator : MonoBehaviour
+public partial class CharacterSpriteAnimator : MonoBehaviour
 {
+    /// <summary>
+    /// Bật hoặc tắt hiệu ứng nhún thở tự nhiên khi nhân vật đang đứng chờ lượt.
+    /// </summary>
     [Header("1. Cài Đặt Nhún Nhún (Idle Bobbing / Breathing)")]
     [Tooltip("Bật/tắt hiệu ứng nhún nhún khi đứng chờ lượt")]
     public bool enableIdleBobbing = true;
+
+    /// <summary>
+    /// Tần số góc (tốc độ) của chu kỳ nhún thở (rad/giây).
+    /// </summary>
     [Tooltip("Tốc độ thở / nhún")]
     public float bobSpeed = 2.6f;
+
+    /// <summary>
+    /// Biên độ nâng hạ theo trục Y khi thở (tự động nhân 60 lần nếu đối tượng là phần tử UI).
+    /// </summary>
     [Tooltip("Biên độ nhấc người lên xuống (Y) — tự nhân theo UI nếu là RectTransform")]
     public float bobHeight = 0.08f;
+
+    /// <summary>
+    /// Cường độ co giãn tỷ lệ (Squash &amp; Stretch) đồng bộ với nhịp thở.
+    /// </summary>
     [Tooltip("Độ co giãn cơ bắp (Squash & Stretch)")]
     public float squashStretchFactor = 0.03f;
+
+    /// <summary>
+    /// Độ lệch pha ban đầu (radian) giúp các nhân vật trên sân không nhún đồng bộ giống hệt nhau.
+    /// </summary>
     [Tooltip("Độ lệch pha ngẫu nhiên để các nhân vật không nhún cùng một lúc")]
     public float timeOffset = 0f;
 
+    /// <summary>
+    /// Đối tượng GameObject con tùy chọn hiển thị vệt chém có sẵn (nếu được gán trong Inspector).
+    /// </summary>
     [Header("2. Cài Đặt Đòn Chém (Slash Attack Settings)")]
     [Tooltip("Đối tượng Sprite vệt chém (Slash VFX child object tùy chọn)")]
     public GameObject slashVFXObject;
+
+    /// <summary>
+    /// Thời gian lấy đà lùi ra sau trước khi lao chém (giây).
+    /// </summary>
     [Tooltip("Thời gian lấy đà ra sau (giây)")]
     public float windupTime = 0.11f;
+
+    /// <summary>
+    /// Thời gian lao vút tới trước để tung đòn chém (giây).
+    /// </summary>
     [Tooltip("Thời gian lao tới chém (giây)")]
     public float strikeTime = 0.13f;
+
+    /// <summary>
+    /// Thời gian thu vũ khí và lùi về vị trí đứng ban đầu (giây).
+    /// </summary>
     [Tooltip("Thời gian thu vũ khí lùi về vị trí cũ (giây)")]
     public float recoverTime = 0.22f;
 
+    /// <summary>
+    /// Màu chớp đỏ phủ lên nhân vật khi trúng đòn nhận sát thương.
+    /// </summary>
     [Header("3. Hiệu Ứng Bị Chém / Chịu Sát Thương (Take Damage)")]
     public Color hitFlashColor = new Color(1f, 0.28f, 0.28f, 1f);
+
+    /// <summary>
+    /// Thời lượng chớp đỏ và rung giật lùi khi nhận sát thương (giây).
+    /// </summary>
     public float hitFlashDuration = 0.22f;
+
+    /// <summary>
+    /// Khoảng cách bị đẩy giật lùi theo trục X khi trúng đòn (tự nhân hệ số nếu là UI).
+    /// </summary>
     public float knockbackDistance = 0.42f;
 
-    // Component References (Supports both SpriteRenderer and UI Image)
+    // Tham chiếu component hiển thị (hỗ trợ cả SpriteRenderer trong World Space lẫn Image trong UI)
+    /// <summary>
+    /// Component <see cref="SpriteRenderer"/> tìm thấy trên đối tượng con (nếu nhân vật là sprite 2D thế giới).
+    /// </summary>
     private SpriteRenderer spriteRenderer;
+
+    /// <summary>
+    /// Component <see cref="Image"/> tìm thấy trên chính đối tượng hoặc con (nếu nhân vật nằm trên UI Canvas).
+    /// </summary>
     private Image uiImage;
+
+    /// <summary>
+    /// Transform thực sự sẽ bị dịch chuyển, co giãn và xoay trong suốt quá trình diễn hoạt.
+    /// </summary>
     private Transform targetVisualTransform;
+
+    /// <summary>
+    /// Cờ xác định nhân vật đang được hiển thị dưới dạng phần tử UI (<c>true</c>) hay đối tượng World Space (<c>false</c>).
+    /// </summary>
     private bool isUIElement = false;
+
+    /// <summary>
+    /// Vị trí cục bộ gốc của <see cref="targetVisualTransform"/> để làm mốc khôi phục sau mỗi hành động.
+    /// </summary>
     private Vector3 originalLocalPos;
+
+    /// <summary>
+    /// Tỷ lệ cục bộ gốc của <see cref="targetVisualTransform"/>.
+    /// </summary>
     private Vector3 originalLocalScale;
+
+    /// <summary>
+    /// Góc xoay cục bộ gốc của <see cref="targetVisualTransform"/>.
+    /// </summary>
     private Quaternion originalLocalRot;
+
+    /// <summary>
+    /// Màu gốc ban đầu của SpriteRenderer hoặc UI Image trước khi bị nhuộm màu hiệu ứng.
+    /// </summary>
     private Color baseVisualColor = Color.white;
+
+    /// <summary>
+    /// Cờ đánh dấu nhân vật hiện có đang thực thi một hành động chiến đấu (tạm khóa hiệu ứng nhún thở).
+    /// </summary>
     private bool isExecutingAction = false;
+
+    /// <summary>
+    /// Cờ đánh dấu đã áp dụng nhún thở ít nhất một lần (ngăn <see cref="RefreshOriginTransform"/> ghi đè nhầm vị trí đang nhún).
+    /// </summary>
+    private bool hasAppliedIdleBobbing = false;
+
+    /// <summary>
+    /// Tham chiếu tới Coroutine hành động chiến đấu đang chạy hiện tại.
+    /// </summary>
     private Coroutine currentActionCoroutine;
+
+    /// <summary>
+    /// Danh sách các Coroutine VFX phụ đang chạy song song để có thể dừng đồng loạt khi hủy hành động.
+    /// </summary>
+    private readonly List<Coroutine> activeVfxCoroutines = new List<Coroutine>();
+
+    /// <summary>
+    /// Danh sách các GameObject VFX tạm đang tồn tại để dọn dẹp sạch sẽ khi reset hoặc tắt đối tượng.
+    /// </summary>
     private readonly List<GameObject> activeTempVFX = new List<GameObject>();
 
+    /// <summary>
+    /// Cho biết nhân vật hiện có đang thực hiện một hoạt ảnh hành động chiến đấu hay không.
+    /// </summary>
     public bool IsExecutingAction => isExecutingAction;
 
+    /// <summary>
+    /// Khởi tạo bộ nhớ đệm component hình ảnh, nạp sẵn các sprite hiệu ứng thủ tục,
+    /// chọn độ lệch pha ngẫu nhiên cho nhịp thở và ẩn đối tượng vệt chém tùy chọn.
+    /// </summary>
     private void Awake()
     {
         CacheVisualComponents();
         EnsureProceduralSprites();
 
+        // Gán độ lệch pha ngẫu nhiên nếu chưa được thiết lập thủ công
         if (timeOffset == 0f)
         {
             timeOffset = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
@@ -77,6 +183,10 @@ public class CharacterSpriteAnimator : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Tự động dò tìm và lưu tham chiếu tới <see cref="SpriteRenderer"/> hoặc <see cref="Image"/>,
+    /// xác định chế độ UI/World Space và ghi nhận vị trí, tỷ lệ, góc xoay, màu sắc gốc.
+    /// </summary>
     public void CacheVisualComponents()
     {
         spriteRenderer = GetComponentInChildren<SpriteRenderer>();
@@ -86,6 +196,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
             uiImage = GetComponentInChildren<Image>();
         }
 
+        // Ưu tiên SpriteRenderer, tiếp đến UI Image, cuối cùng dùng chính transform gốc
         if (spriteRenderer != null)
         {
             targetVisualTransform = spriteRenderer.transform;
@@ -111,12 +222,13 @@ public class CharacterSpriteAnimator : MonoBehaviour
     }
 
     /// <summary>
-    /// Cập nhật lại tọa độ gốc sau khi hệ thống UI thiết kế lại bố cục.
+    /// Cập nhật lại tọa độ gốc sau khi hệ thống UI thiết kế lại bố cục
+    /// (chỉ thực hiện khi chưa chạy hành động nào và chưa bắt đầu nhún thở).
     /// </summary>
     public void RefreshOriginTransform()
     {
         if (targetVisualTransform == null) CacheVisualComponents();
-        if (!isExecutingAction && targetVisualTransform != null)
+        if (!isExecutingAction && !hasAppliedIdleBobbing && targetVisualTransform != null)
         {
             originalLocalPos = targetVisualTransform.localPosition;
             originalLocalScale = targetVisualTransform.localScale;
@@ -124,6 +236,9 @@ public class CharacterSpriteAnimator : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Cập nhật hiệu ứng nhún thở tự nhiên mỗi khung hình khi nhân vật đang rảnh rỗi.
+    /// </summary>
     private void Update()
     {
         if (enableIdleBobbing && !isExecutingAction && targetVisualTransform != null)
@@ -132,8 +247,13 @@ public class CharacterSpriteAnimator : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Tính toán và áp dụng sóng sin nhún lên xuống kết hợp co giãn nhẹ (Squash &amp; Stretch) theo nhịp thở.
+    /// </summary>
     private void ApplyIdleBobbing()
     {
+        hasAppliedIdleBobbing = true;
+        // Sóng sin dao động trong [-1, 1] theo thời gian thực và độ lệch pha riêng
         float wave = Mathf.Sin((Time.time * bobSpeed) + timeOffset);
         float effectiveBobHeight = isUIElement ? (bobHeight * 60f) : bobHeight;
 
@@ -141,6 +261,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
         newPos.y += wave * effectiveBobHeight;
         targetVisualTransform.localPosition = newPos;
 
+        // Khi nâng lên thì kéo dãn nhẹ trục Y và thu hẹp nhẹ trục X để giữ thể tích tự nhiên
         Vector3 newScale = originalLocalScale;
         newScale.y += wave * (originalLocalScale.y * squashStretchFactor);
         newScale.x -= wave * (originalLocalScale.x * (squashStretchFactor * 0.5f));
@@ -148,6 +269,10 @@ public class CharacterSpriteAnimator : MonoBehaviour
         targetVisualTransform.localRotation = originalLocalRot;
     }
 
+    /// <summary>
+    /// Dừng ngay hành động chiến đấu hiện tại (nếu có), dọn sạch toàn bộ VFX tạm
+    /// và khôi phục vị trí, tỷ lệ, góc xoay, màu sắc của nhân vật về trạng thái gốc.
+    /// </summary>
     private void StopCurrentActionAndReset()
     {
         if (currentActionCoroutine != null)
@@ -168,8 +293,20 @@ public class CharacterSpriteAnimator : MonoBehaviour
         isExecutingAction = false;
     }
 
+    /// <summary>
+    /// Dừng toàn bộ các Coroutine VFX phụ và hủy mọi GameObject VFX tạm đang còn tồn tại.
+    /// </summary>
     private void CleanupTempVFX()
     {
+        for (int i = activeVfxCoroutines.Count - 1; i >= 0; i--)
+        {
+            if (activeVfxCoroutines[i] != null)
+            {
+                StopCoroutine(activeVfxCoroutines[i]);
+            }
+        }
+        activeVfxCoroutines.Clear();
+
         for (int i = activeTempVFX.Count - 1; i >= 0; i--)
         {
             if (activeTempVFX[i] != null)
@@ -180,6 +317,9 @@ public class CharacterSpriteAnimator : MonoBehaviour
         activeTempVFX.Clear();
     }
 
+    /// <summary>
+    /// Dừng hành động và dọn dẹp VFX an toàn khi component bị vô hiệu hóa.
+    /// </summary>
     private void OnDisable()
     {
         StopCurrentActionAndReset();
@@ -189,23 +329,42 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 1. HÀNH ĐỘNG CHÉM / TRỌNG KÍCH (STRIKE & HEAVY SLASH)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh đòn chém thường về phía mục tiêu.
+    /// </summary>
+    /// <param name="targetTransform">Transform của mục tiêu bị chém.</param>
+    /// <param name="onHitCallback">Hàm gọi lại đúng thời điểm lưỡi kiếm chạm mục tiêu.</param>
     public void PlaySlashAttack(Transform targetTransform, Action onHitCallback = null)
     {
         PlaySlashAttack(targetTransform, false, onHitCallback);
     }
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh đòn chém thường hoặc Trọng Kích (Heavy Slash) về phía mục tiêu.
+    /// </summary>
+    /// <param name="targetTransform">Transform của mục tiêu bị chém.</param>
+    /// <param name="isHeavySlash">Nếu <c>true</c>, dùng động tác Trọng Kích (lấy đà lâu hơn, lao xa hơn, vệt chém chữ X cam đỏ).</param>
+    /// <param name="onHitCallback">Hàm gọi lại đúng thời điểm đòn chém trúng mục tiêu.</param>
     public void PlaySlashAttack(Transform targetTransform, bool isHeavySlash, Action onHitCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(SlashAttackRoutine(targetTransform, isHeavySlash, onHitCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt 3 pha của đòn chém: Lấy đà (Wind-up) -&gt; Lao chém &amp; VFX (Strike) -&gt; Thu về (Recover).
+    /// </summary>
+    /// <param name="target">Transform của mục tiêu.</param>
+    /// <param name="isHeavy">Đánh dấu đòn Trọng Kích hay chém thường.</param>
+    /// <param name="onHit">Callback kích hoạt khi chém trúng.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator SlashAttackRoutine(Transform target, bool isHeavy, Action onHit)
     {
         isExecutingAction = true;
         Transform mover = targetVisualTransform != null ? targetVisualTransform : transform;
         Vector3 startLocalPos = originalLocalPos;
 
+        // Xác định hướng tấn công, hệ số bước nhảy theo UI/World và mức tăng tầm lao cho Trọng Kích
         float dirSign = GetDirectionSignToTarget(mover, target);
         float stepMultiplier = isUIElement ? 85f : 1.2f;
         float distanceBoost = isHeavy ? 1.45f : 1.0f;
@@ -256,13 +415,14 @@ public class CharacterSpriteAnimator : MonoBehaviour
         if (slashVFXObject != null) slashVFXObject.SetActive(true);
         if (target != null)
         {
-            StartCoroutine(SpawnSlashArcVFX(
+            StartTrackedVFX(SpawnSlashArcVFX(
                 target,
                 isHeavy ? new Color(1f, 0.35f, 0.15f, 1f) : new Color(1f, 0.92f, 0.45f, 1f),
                 isHeavy,
                 dirSign));
         }
 
+        // Gọi callback gây sát thương ngay khoảnh khắc tiếp xúc
         onHit?.Invoke();
 
         yield return new WaitForSeconds(isHeavy ? 0.14f : 0.09f);
@@ -292,12 +452,23 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 2. HÀNH ĐỘNG HÚT MÁU (VAMPIRIC STRIKE — CHÉM ĐỎ & HẤP THỤ SINH LỰC)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh đòn chém hút máu (vệt chém đỏ thẫm kèm nhịp hào quang hồi phục sinh lực).
+    /// </summary>
+    /// <param name="targetTransform">Transform của mục tiêu bị hút máu.</param>
+    /// <param name="onHitCallback">Hàm gọi lại đúng khoảnh khắc chém trúng mục tiêu.</param>
     public void PlayVampiricAttack(Transform targetTransform, Action onHitCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(VampiricAttackRoutine(targetTransform, onHitCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt đòn chém hút máu: nhuộm đỏ lấy đà -&gt; lao chém chữ X đỏ thẫm -&gt; lùi về và gồng hào quang hồi máu.
+    /// </summary>
+    /// <param name="target">Transform của mục tiêu.</param>
+    /// <param name="onHit">Callback kích hoạt khi chém trúng.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator VampiricAttackRoutine(Transform target, Action onHit)
     {
         isExecutingAction = true;
@@ -309,8 +480,10 @@ public class CharacterSpriteAnimator : MonoBehaviour
         Vector3 windupPos = startLocalPos - new Vector3(dirSign * 0.38f * stepMultiplier, 0f, 0f);
         Vector3 lungePos = startLocalPos + new Vector3(dirSign * 1.35f * stepMultiplier, 12f, 0f);
 
+        // Nhuộm sắc đỏ hồng huyết khí trong lúc lấy đà và lao chém
         SetVisualColor(new Color(1f, 0.45f, 0.6f, 1f));
 
+        // Pha 1: Lấy đà lùi nhẹ
         float elapsed = 0f;
         while (elapsed < windupTime)
         {
@@ -321,6 +494,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
             yield return null;
         }
 
+        // Pha 2: Lao tới chém
         elapsed = 0f;
         while (elapsed < strikeTime)
         {
@@ -333,7 +507,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
 
         if (target != null)
         {
-            StartCoroutine(SpawnSlashArcVFX(target, new Color(0.95f, 0.12f, 0.32f, 1f), true, dirSign));
+            StartTrackedVFX(SpawnSlashArcVFX(target, new Color(0.95f, 0.12f, 0.32f, 1f), true, dirSign));
         }
 
         onHit?.Invoke();
@@ -351,12 +525,13 @@ public class CharacterSpriteAnimator : MonoBehaviour
         }
 
         // Gồng nhẹ hồi sinh lực (hào quang xanh lục-đỏ)
-        StartCoroutine(SpawnHealOrBuffAuraVFX(mover, new Color(0.3f, 0.95f, 0.55f, 0.85f)));
+        StartTrackedVFX(SpawnHealOrBuffAuraVFX(mover, new Color(0.3f, 0.95f, 0.55f, 0.85f)));
         SetVisualColor(new Color(0.65f, 1f, 0.75f, 1f));
         mover.localScale = new Vector3(originalLocalScale.x * 0.95f, originalLocalScale.y * 1.12f, originalLocalScale.z);
         mover.localPosition = startLocalPos + new Vector3(0f, isUIElement ? 14f : 0.18f, 0f);
         yield return new WaitForSeconds(0.18f);
 
+        // Trả về trạng thái ban đầu
         SetVisualColor(baseVisualColor);
         mover.localPosition = originalLocalPos;
         mover.localScale = originalLocalScale;
@@ -368,12 +543,23 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 3. HÀNH ĐỘNG GỒNG HỒI MÁU / THANH TẨY (REGENERATE & PURIFY POWER-UP)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh gồng tụ nội lực và bùng nổ hào quang cho kỹ năng Hồi Máu hoặc Thanh Tẩy.
+    /// </summary>
+    /// <param name="isPurify">Nếu <c>true</c>, dùng tông màu xanh lam bạch kim (Thanh Tẩy); ngược lại dùng xanh ngọc (Hồi Máu).</param>
+    /// <param name="onPeakCallback">Hàm gọi lại đúng khoảnh khắc bùng nổ năng lượng (cộng máu / xóa hiệu ứng xấu).</param>
     public void PlayHealPowerUp(bool isPurify = false, Action onPeakCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(HealPowerUpRoutine(isPurify, onPeakCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt 3 pha Hồi Máu / Thanh Tẩy: Hạ trọng tâm rung nhẹ tụ lực -&gt; Vươn người bùng hào quang -&gt; Hạ xuống.
+    /// </summary>
+    /// <param name="isPurify">Chọn bảng màu Thanh Tẩy hay Hồi Máu.</param>
+    /// <param name="onPeak">Callback gọi tại đỉnh bùng nổ năng lượng.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator HealPowerUpRoutine(bool isPurify, Action onPeak)
     {
         isExecutingAction = true;
@@ -407,7 +593,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
         }
 
         // Pha 2: Bùng nổ năng lượng vươn người lên cao (Release Ascend + Aura Rings)
-        StartCoroutine(SpawnHealOrBuffAuraVFX(mover, auraColor));
+        StartTrackedVFX(SpawnHealOrBuffAuraVFX(mover, auraColor));
         onPeak?.Invoke();
 
         float riseTime = 0.24f;
@@ -437,12 +623,23 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 4. HÀNH ĐỘNG DỰNG KHIÊN / THẾ THỦ (BLOCK & IRON WALL BRACE)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh bước trụ vững và giương lá chắn quang học (Phòng Thủ hoặc Bất Khuất).
+    /// </summary>
+    /// <param name="isIronWall">Nếu <c>true</c>, dùng khiên vàng kim Bất Khuất; ngược lại dùng khiên xanh băng.</param>
+    /// <param name="onBraceCallback">Hàm gọi lại đúng lúc dựng khiên (cộng giáp / kích hoạt trạng thái thủ).</param>
     public void PlayGuardBrace(bool isIronWall = false, Action onBraceCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(GuardBraceRoutine(isIronWall, onBraceCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt tư thế dựng khiên: xác định hướng mặt vào giữa sân -&gt; bước trụ giương khiên -&gt; giữ nhịp -&gt; trở về.
+    /// </summary>
+    /// <param name="isIronWall">Phân biệt kỹ năng Bất Khuất và Phòng Thủ thường.</param>
+    /// <param name="onBrace">Callback kích hoạt khi lá chắn bật lên.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator GuardBraceRoutine(bool isIronWall, Action onBrace)
     {
         isExecutingAction = true;
@@ -470,7 +667,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
             : new Color(0.68f, 0.9f, 1f, 1f);
 
         // Pha 1: Bước dậm chân trụ vững & giương khiên chắn phía trước
-        StartCoroutine(SpawnShieldBarrierVFX(mover, shieldColor, facingSign, isIronWall));
+        StartTrackedVFX(SpawnShieldBarrierVFX(mover, shieldColor, facingSign, isIronWall));
         onBrace?.Invoke();
 
         float braceTime = 0.16f;
@@ -516,12 +713,23 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 5. HÀNH ĐỘNG ĐÂM ĐỘC / PHUN ĐỘC (POISON STING)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh đâm độc nhanh kèm vụ nổ độc tím - axit tại mục tiêu.
+    /// </summary>
+    /// <param name="targetTransform">Transform của mục tiêu trúng độc.</param>
+    /// <param name="onHitCallback">Hàm gọi lại đúng khoảnh khắc đâm trúng.</param>
     public void PlayPoisonStrike(Transform targetTransform, Action onHitCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(PoisonStrikeRoutine(targetTransform, onHitCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt cú đâm độc kiểu rắn mổ (Viper Thrust) và rút nhanh về vị trí ban đầu.
+    /// </summary>
+    /// <param name="target">Transform của mục tiêu.</param>
+    /// <param name="onHit">Callback kích hoạt khi đòn độc chạm mục tiêu.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator PoisonStrikeRoutine(Transform target, Action onHit)
     {
         isExecutingAction = true;
@@ -548,7 +756,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
 
         if (target != null)
         {
-            StartCoroutine(SpawnPoisonBurstVFX(target));
+            StartTrackedVFX(SpawnPoisonBurstVFX(target));
         }
 
         onHit?.Invoke();
@@ -577,12 +785,23 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 6. HÀNH ĐỘNG GIÁNG SẤM / GÂY CHOÁNG (SHOCK / STUN)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh bật cao tụ điện vàng rồi giáng sấm gây choáng xuống mục tiêu.
+    /// </summary>
+    /// <param name="targetTransform">Transform của mục tiêu bị giáng sấm.</param>
+    /// <param name="onHitCallback">Hàm gọi lại đúng thời điểm tia sét giáng trúng mục tiêu.</param>
     public void PlayShockStunStrike(Transform targetTransform, Action onHitCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(ShockStunRoutine(targetTransform, onHitCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt 3 pha Giáng Sấm: Bật cao tụ điện -&gt; Giáng đòn &amp; VFX tia sét -&gt; Thu về.
+    /// </summary>
+    /// <param name="target">Transform của mục tiêu.</param>
+    /// <param name="onHit">Callback kích hoạt khi sấm giáng trúng.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator ShockStunRoutine(Transform target, Action onHit)
     {
         isExecutingAction = true;
@@ -622,7 +841,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
 
         if (target != null)
         {
-            StartCoroutine(SpawnThunderShockVFX(target));
+            StartTrackedVFX(SpawnThunderShockVFX(target));
         }
 
         onHit?.Invoke();
@@ -647,238 +866,24 @@ public class CharacterSpriteAnimator : MonoBehaviour
     }
 
     // =========================================================================
-    // 6B. TUYỆT KỸ TỐI THƯỢNG: NHẤT THIỂM SẤM SÉT RẸT NGANG (ULTIMATE THUNDER DASH)
-    // =========================================================================
-
-    /// <summary>
-    /// Diễn hoạt Tuyệt Kỹ Tối Thượng phong cách Anime (Golden Thunder Dash):
-    /// 1) Hạ thấp trọng tâm, hơi nghiêng nhẹ người về phía đối thủ & tích tụ điện vàng sấm sét.
-    /// 2) Hóa tia chớp lướt xẹt ngang cực nhanh xuyên qua model đối phương sang phía bên kia,
-    ///    để lại hàng loạt vệt tia sét vàng gấp khúc rẹt ngang & tàn ảnh tốc độ phía sau.
-    /// 3) Dừng thế kiếm chớp nhoáng phía sau lưng địch khi sấm sét phát nổ (gọi onImpactCallback),
-    ///    sau đó thu thân mượt mà về vị trí đứng ban đầu.
-    /// </summary>
-    public void PlayUltimateThunderDash(Transform targetTransform, Action onImpactCallback = null)
-    {
-        PlayUltimateThunderDash(targetTransform, 0f, onImpactCallback);
-    }
-
-    public void PlayUltimateThunderDash(Transform targetTransform, float audioClipDuration, Action onImpactCallback = null)
-    {
-        StopCurrentActionAndReset();
-        currentActionCoroutine = StartCoroutine(UltimateThunderDashRoutine(targetTransform, audioClipDuration, onImpactCallback));
-    }
-
-    private IEnumerator UltimateThunderDashRoutine(Transform target, float audioClipDuration, Action onImpact)
-    {
-        isExecutingAction = true;
-        Transform mover = targetVisualTransform != null ? targetVisualTransform : transform;
-        Vector3 startLocalPos = originalLocalPos;
-        float dirSign = GetDirectionSignToTarget(mover, target);
-
-        // Tính tọa độ đích phía bên kia đối phương trong không gian local của parent
-        Vector3 targetLocalInParent = startLocalPos + new Vector3(dirSign * (isUIElement ? 900f : 6f), 0f, 0f);
-        if (target != null)
-        {
-            targetLocalInParent = mover.parent != null
-                ? mover.parent.InverseTransformPoint(target.position)
-                : target.position;
-        }
-
-        float passThroughDist = isUIElement ? 215f : 2.2f;
-        Vector3 dashEndLocalPos = new Vector3(
-            targetLocalInParent.x + dirSign * passThroughDist,
-            startLocalPos.y,
-            startLocalPos.z);
-
-        // Đảm bảo Hiệp Sĩ hiển thị nổi trên lớp của đối phương và màn đêm hậu cảnh
-        Transform rootArea = mover.parent != null ? mover.parent : mover;
-        Transform targetArea = (target != null && target.parent != null) ? target.parent : target;
-        if (isUIElement && rootArea != null && targetArea != null && rootArea.parent == targetArea.parent)
-        {
-            if (rootArea.GetSiblingIndex() < targetArea.GetSiblingIndex())
-            {
-                rootArea.SetSiblingIndex(targetArea.GetSiblingIndex() + 1);
-            }
-        }
-
-        // ── PHA 1: Nền tối đi, Hiệp Sĩ cúi người & Mắt sáng lên suốt đoạn có tiếng người đọc ──
-        bool hasVoicePrelude = audioClipDuration >= 1.2f;
-        float preludeDuration = audioClipDuration >= 4.5f
-            ? 5.36f
-            : (hasVoicePrelude ? audioClipDuration * 0.78f : 0.22f);
-
-        if (hasVoicePrelude)
-        {
-            AnimeThunderVFX.SpawnDarkRedEyePreludeOnCanvas(mover, rootArea, dirSign, preludeDuration);
-        }
-        else
-        {
-            AnimeThunderVFX.SpawnChargeSparksOnCanvas(mover.position, preludeDuration);
-            AudioManager.ResolveInstance().PlayLightning();
-        }
-
-        float stepUnit = isUIElement ? 1f : 0.015f;
-        Vector3 leanLocalPos = startLocalPos + new Vector3(dirSign * 26f * stepUnit, -18f * stepUnit, 0f);
-        Color darkArmorSilhouette = new Color(0.56f, 0.54f, 0.65f, 1f);
-        Color goldenChargeTint = new Color(1f, 0.94f, 0.58f, 1f);
-
-        float elapsed = 0f;
-        while (elapsed < preludeDuration)
-        {
-            elapsed += Time.deltaTime;
-            float p = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, preludeDuration));
-
-            // Hiệp Sĩ từ từ khuỵu gối cúi rạp người về phía đối thủ khi giọng đọc vang lên
-            float bowProgress = hasVoicePrelude ? Mathf.Clamp01((p - 0.14f) / 0.54f) : p;
-            float smoothBow = bowProgress * bowProgress * (3f - 2f * bowProgress);
-
-            float tremorAmt = (!hasVoicePrelude || p >= 0.82f)
-                ? Mathf.Lerp(1.0f, 3.2f, hasVoicePrelude ? (p - 0.82f) / 0.18f : p)
-                : (p > 0.66f ? 0.9f : 0f);
-            float microTremor = Mathf.Sin(elapsed * 80f) * (tremorAmt * stepUnit);
-
-            mover.localPosition = Vector3.Lerp(startLocalPos, leanLocalPos, smoothBow) + new Vector3(microTremor, 0f, 0f);
-            mover.localScale = new Vector3(
-                originalLocalScale.x * Mathf.Lerp(1f, 1.11f, smoothBow),
-                originalLocalScale.y * Mathf.Lerp(1f, 0.86f, smoothBow),
-                originalLocalScale.z);
-            mover.localRotation = Quaternion.Euler(0f, 0f, -dirSign * Mathf.Lerp(0f, 16.5f, smoothBow));
-
-            if (hasVoicePrelude)
-            {
-                if (p < 0.14f)
-                    SetVisualColor(Color.Lerp(baseVisualColor, darkArmorSilhouette, p / 0.14f));
-                else if (p < 0.85f)
-                    SetVisualColor(darkArmorSilhouette);
-                else
-                    SetVisualColor(Color.Lerp(darkArmorSilhouette, goldenChargeTint, (p - 0.85f) / 0.15f));
-            }
-            else
-            {
-                SetVisualColor(Color.Lerp(baseVisualColor, goldenChargeTint, smoothBow));
-            }
-
-            yield return null;
-        }
-
-        // ── PHA 2: Ngay sau khi qua đoạn tiếng người đọc -> Thi triển tia sét Vàng Sấm Sét rẹt ngang (0.085s) ──
-        Vector3 startWorldPos = mover.position;
-        Vector3 endWorldPos = mover.parent != null
-            ? mover.parent.TransformPoint(dashEndLocalPos)
-            : dashEndLocalPos;
-        Vector3 enemyWorldPos = target != null
-            ? target.position
-            : Vector3.Lerp(startWorldPos, endWorldPos, 0.72f);
-
-        Sprite heroSprite = uiImage != null ? uiImage.sprite : (spriteRenderer != null ? spriteRenderer.sprite : null);
-        Vector2 heroVisualSize = new Vector2(240f, 280f);
-        if (mover is RectTransform moverRt && moverRt.rect.width > 10f)
-        {
-            heroVisualSize = moverRt.rect.size;
-        }
-
-        AnimeThunderVFX.SpawnHorizontalThunderTrailOnCanvas(
-            startWorldPos,
-            enemyWorldPos,
-            endWorldPos,
-            heroSprite,
-            heroVisualSize);
-
-        if (!hasVoicePrelude)
-        {
-            AudioManager.ResolveInstance().PlayThunderSlash();
-        }
-        if (CameraShake.Instance != null)
-        {
-            CameraShake.Instance.Shake(0.20f, 12f);
-        }
-
-        float dashDuration = 0.085f;
-        elapsed = 0f;
-        SetVisualColor(new Color(1f, 0.97f, 0.75f, 1f));
-
-        while (elapsed < dashDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / dashDuration);
-            float blitzT = 1f - Mathf.Pow(1f - t, 3f);
-
-            mover.localPosition = Vector3.Lerp(leanLocalPos, dashEndLocalPos, blitzT);
-            mover.localScale = new Vector3(
-                originalLocalScale.x * 1.24f,
-                originalLocalScale.y * 0.85f,
-                originalLocalScale.z);
-            mover.localRotation = Quaternion.Euler(0f, 0f, -dirSign * 18f);
-            yield return null;
-        }
-
-        mover.localPosition = dashEndLocalPos;
-
-        // ── PHA 3: Dừng thế kiếm phía bên kia đối phương & kích nổ sấm sét (0.36s) ──
-        float poseHoldDuration = hasVoicePrelude ? 0.42f : 0.24f;
-        float impactTriggerTime = 0.15f;
-        bool impactFired = false;
-        elapsed = 0f;
-
-        while (elapsed < poseHoldDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / poseHoldDuration);
-
-            mover.localScale = new Vector3(
-                originalLocalScale.x * Mathf.Lerp(1.14f, 1.02f, t),
-                originalLocalScale.y * Mathf.Lerp(0.90f, 0.98f, t),
-                originalLocalScale.z);
-            mover.localRotation = Quaternion.Euler(0f, 0f, -dirSign * Mathf.Lerp(12f, 5f, t));
-            SetVisualColor(Color.Lerp(goldenChargeTint, baseVisualColor, t * 0.75f));
-
-            if (!impactFired && elapsed >= impactTriggerTime)
-            {
-                impactFired = true;
-                onImpact?.Invoke();
-            }
-
-            yield return null;
-        }
-
-        if (!impactFired)
-        {
-            onImpact?.Invoke();
-        }
-
-        // ── PHA 4: Thu thân chớp nhoáng trở về vị trí đứng ban đầu (0.18s) ──
-        float returnDuration = 0.18f;
-        elapsed = 0f;
-        while (elapsed < returnDuration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / returnDuration);
-            float easeT = 1f - Mathf.Pow(1f - t, 3f);
-
-            mover.localPosition = Vector3.Lerp(dashEndLocalPos, startLocalPos, easeT);
-            mover.localScale = Vector3.Lerp(mover.localScale, originalLocalScale, t);
-            mover.localRotation = Quaternion.Lerp(mover.localRotation, originalLocalRot, t);
-            yield return null;
-        }
-
-        SetVisualColor(baseVisualColor);
-        mover.localPosition = originalLocalPos;
-        mover.localScale = originalLocalScale;
-        mover.localRotation = originalLocalRot;
-        isExecutingAction = false;
-    }
-
-    // =========================================================================
     // 7. HÀNH ĐỘNG GỒNG CUỒNG NỘ / TÍCH TỤ SỨC MẠNH (ENRAGE / BUFF CHARGE)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh gồng cuồng nộ, rung lắc phình to kèm hào quang lửa cam (dùng cho quái vật hoặc buff sức mạnh).
+    /// </summary>
+    /// <param name="onPeakCallback">Hàm gọi lại khi đạt đỉnh cuồng nộ (tại 45% thời lượng).</param>
     public void PlayEnrageCharge(Action onPeakCallback = null)
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(EnrageChargeRoutine(onPeakCallback));
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt gồng cuồng nộ: rung ngang tần số cao, nhấc người, phình tỷ lệ lên 1.22x và nhuộm đỏ cam.
+    /// </summary>
+    /// <param name="onPeak">Callback kích hoạt một lần khi đạt đỉnh gồng.</param>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator EnrageChargeRoutine(Action onPeak)
     {
         isExecutingAction = true;
@@ -887,7 +892,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
         float stepMultiplier = isUIElement ? 1f : 0.015f;
 
         Color furyColor = new Color(1f, 0.38f, 0.15f, 0.92f);
-        StartCoroutine(SpawnHealOrBuffAuraVFX(mover, furyColor));
+        StartTrackedVFX(SpawnHealOrBuffAuraVFX(mover, furyColor));
 
         float duration = 0.42f;
         float elapsed = 0f;
@@ -898,6 +903,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = elapsed / duration;
 
+            // Kích hoạt hiệu ứng buff/cuồng nộ đúng một lần tại mốc 45%
             if (!triggeredPeak && t >= 0.45f)
             {
                 triggeredPeak = true;
@@ -908,6 +914,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
             float liftY = Mathf.Sin(t * Mathf.PI) * 16f * stepMultiplier;
             mover.localPosition = startLocalPos + new Vector3(shakeX, liftY, 0f);
 
+            // Phình toàn thân theo hình sin đạt cực đại +22% ở giữa thời lượng
             float swell = 1f + Mathf.Sin(t * Mathf.PI) * 0.22f;
             mover.localScale = new Vector3(
                 originalLocalScale.x * swell,
@@ -929,12 +936,19 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 8. HÀNH ĐỘNG TRƯỢT / HỤT ĐÒN (BLANK / MISS FUMBLE)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh lắc lư hụt đà và tối màu nhẹ khi nhân vật tung xúc xắc ra mặt Trống (Miss / Blank).
+    /// </summary>
     public void PlayMissFumble()
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(MissFumbleRoutine());
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt nhân vật lảo đảo sang hai bên trong 0.3s rồi trở về vị trí gốc.
+    /// </summary>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator MissFumbleRoutine()
     {
         isExecutingAction = true;
@@ -942,6 +956,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
         Vector3 startLocalPos = originalLocalPos;
         float stepMultiplier = isUIElement ? 1f : 0.015f;
 
+        // Phủ tông xám mờ thể hiện trạng thái hụt đòn
         SetVisualColor(new Color(0.65f, 0.65f, 0.7f, 0.8f));
 
         float duration = 0.3f;
@@ -967,17 +982,26 @@ public class CharacterSpriteAnimator : MonoBehaviour
     // 9. HÀNH ĐỘNG NHẬN SÁT THƯƠNG (TAKE DAMAGE KNOCKBACK & FLASH)
     // =========================================================================
 
+    /// <summary>
+    /// Thực hiện hoạt ảnh chớp đỏ, bị đẩy giật lùi và rung người khi nhân vật nhận sát thương.
+    /// </summary>
     public void PlayTakeDamage()
     {
         StopCurrentActionAndReset();
         currentActionCoroutine = StartCoroutine(TakeDamageRoutine());
     }
 
+    /// <summary>
+    /// Coroutine diễn hoạt trạng thái trúng đòn: đẩy giật ra xa tâm sân đấu, chớp màu <see cref="hitFlashColor"/>
+    /// rồi rung tắt dần trở về vị trí gốc.
+    /// </summary>
+    /// <returns>Bộ lặp Coroutine của Unity.</returns>
     private IEnumerator TakeDamageRoutine()
     {
         isExecutingAction = true;
         Transform mover = targetVisualTransform != null ? targetVisualTransform : transform;
 
+        // Xác định hướng giật lùi ra phía mép ngoài màn hình (người bên trái giật sang trái, bên phải giật sang phải)
         float recoilDir = (mover.position.x <= 0f) ? -1f : 1f;
         if (isUIElement && mover is RectTransform rt && rt.parent != null)
         {
@@ -999,6 +1023,7 @@ public class CharacterSpriteAnimator : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float t = elapsed / dur;
+            // Rung tắt dần theo (1 - t) trong khi trượt từ vị trí bị đẩy lùi về vị trí gốc
             float shakeOffset = Mathf.Sin(elapsed * 65f) * (0.12f * stepMultiplier) * (1f - t);
             mover.localPosition = Vector3.Lerp(recoilLocalPos, originalLocalPos, t) + new Vector3(shakeOffset, 0f, 0f);
             mover.localScale = new Vector3(
@@ -1016,303 +1041,10 @@ public class CharacterSpriteAnimator : MonoBehaviour
         isExecutingAction = false;
     }
 
-    // =========================================================================
-    // HỆ THỐNG PROCEDURAL VFX (TỰ ĐỘNG VẼ HIỆU ỨNG KIẾM CHÉM, KHIÊN, HÀO QUANG)
-    // =========================================================================
-
-    private float GetDirectionSignToTarget(Transform mover, Transform target)
-    {
-        if (target == null) return 1f;
-        return (target.position.x >= mover.position.x) ? 1f : -1f;
-    }
-
-    private IEnumerator SpawnSlashArcVFX(Transform target, Color slashColor, bool isDoubleCross, float dirSign)
-    {
-        if (target == null) yield break;
-
-        GameObject slashGo = CreateVFXOverlayObject(target, "SlashArcVFX", new Vector2(210f, 210f), cachedSlashSprite, slashColor);
-        if (slashGo == null) yield break;
-
-        RectTransform rt = slashGo.GetComponent<RectTransform>();
-        Image img = slashGo.GetComponent<Image>();
-        float baseAngle = dirSign >= 0f ? -35f : 35f;
-        rt.localRotation = Quaternion.Euler(0f, 0f, baseAngle);
-
-        GameObject crossGo = null;
-        RectTransform crossRt = null;
-        Image crossImg = null;
-        if (isDoubleCross)
-        {
-            crossGo = CreateVFXOverlayObject(target, "HeavyCrossSlashVFX", new Vector2(240f, 240f), cachedSlashSprite, new Color(1f, 0.95f, 0.7f, 1f));
-            if (crossGo != null)
-            {
-                crossRt = crossGo.GetComponent<RectTransform>();
-                crossImg = crossGo.GetComponent<Image>();
-                crossRt.localRotation = Quaternion.Euler(0f, 0f, -baseAngle);
-            }
-        }
-
-        float dur = isDoubleCross ? 0.26f : 0.18f;
-        float elapsed = 0f;
-        while (elapsed < dur)
-        {
-            elapsed += Time.deltaTime;
-            float t = elapsed / dur;
-            if (rt != null)
-            {
-                float s = Mathf.Lerp(0.45f, isDoubleCross ? 1.45f : 1.18f, t);
-                rt.localScale = new Vector3(s, s, 1f);
-            }
-            if (img != null)
-            {
-                Color c = slashColor;
-                c.a = Mathf.Lerp(1f, 0f, t * t);
-                img.color = c;
-            }
-            if (crossRt != null && crossImg != null)
-            {
-                float s2 = Mathf.Lerp(0.35f, 1.55f, t);
-                crossRt.localScale = new Vector3(s2, s2, 1f);
-                Color c2 = crossImg.color;
-                c2.a = Mathf.Lerp(1f, 0f, t);
-                crossImg.color = c2;
-            }
-            yield return null;
-        }
-
-        RemoveAndDestroyVFX(slashGo);
-        if (crossGo != null) RemoveAndDestroyVFX(crossGo);
-    }
-
-    private IEnumerator SpawnShieldBarrierVFX(Transform holder, Color shieldColor, float facingSign, bool isIronWall)
-    {
-        if (holder == null) yield break;
-
-        GameObject shieldGo = CreateVFXOverlayObject(holder, "ShieldBarrierVFX", new Vector2(180f, 220f), cachedShieldSprite, shieldColor);
-        if (shieldGo == null) yield break;
-
-        RectTransform rt = shieldGo.GetComponent<RectTransform>();
-        Image img = shieldGo.GetComponent<Image>();
-        rt.anchoredPosition = new Vector2(facingSign * 55f, 5f);
-
-        // Vòng xung kích bảo hộ bên ngoài
-        GameObject ringGo = CreateVFXOverlayObject(holder, "ShieldRingVFX", new Vector2(210f, 210f), cachedRingSprite, shieldColor);
-        RectTransform ringRt = ringGo != null ? ringGo.GetComponent<RectTransform>() : null;
-        Image ringImg = ringGo != null ? ringGo.GetComponent<Image>() : null;
-
-        float dur = isIronWall ? 0.42f : 0.34f;
-        float elapsed = 0f;
-        while (elapsed < dur)
-        {
-            elapsed += Time.deltaTime;
-            float t = elapsed / dur;
-            if (rt != null)
-            {
-                float scalePop = t < 0.25f ? Mathf.Lerp(0.5f, 1.15f, t / 0.25f) : Mathf.Lerp(1.15f, 1.0f, (t - 0.25f) / 0.75f);
-                rt.localScale = new Vector3(scalePop, scalePop, 1f);
-            }
-            if (img != null)
-            {
-                Color c = shieldColor;
-                c.a = Mathf.Sin(t * Mathf.PI) * 0.9f;
-                img.color = c;
-            }
-            if (ringRt != null && ringImg != null)
-            {
-                float rs = Mathf.Lerp(0.6f, 1.55f, t);
-                ringRt.localScale = new Vector3(rs, rs, 1f);
-                Color rc = shieldColor;
-                rc.a = Mathf.Lerp(0.85f, 0f, t);
-                ringImg.color = rc;
-            }
-            yield return null;
-        }
-
-        RemoveAndDestroyVFX(shieldGo);
-        if (ringGo != null) RemoveAndDestroyVFX(ringGo);
-    }
-
-    private IEnumerator SpawnHealOrBuffAuraVFX(Transform holder, Color auraColor)
-    {
-        if (holder == null) yield break;
-
-        GameObject ring1 = CreateVFXOverlayObject(holder, "AuraRing1", new Vector2(220f, 90f), cachedRingSprite, auraColor);
-        GameObject ring2 = CreateVFXOverlayObject(holder, "AuraRing2", new Vector2(180f, 180f), cachedCircleSprite, new Color(auraColor.r, auraColor.g, auraColor.b, 0.35f));
-
-        RectTransform rt1 = ring1 != null ? ring1.GetComponent<RectTransform>() : null;
-        Image img1 = ring1 != null ? ring1.GetComponent<Image>() : null;
-        RectTransform rt2 = ring2 != null ? ring2.GetComponent<RectTransform>() : null;
-        Image img2 = ring2 != null ? ring2.GetComponent<Image>() : null;
-
-        float dur = 0.42f;
-        float elapsed = 0f;
-        while (elapsed < dur)
-        {
-            elapsed += Time.deltaTime;
-            float t = elapsed / dur;
-
-            if (rt1 != null && img1 != null)
-            {
-                rt1.anchoredPosition = new Vector2(0f, Mathf.Lerp(-95f, 95f, t));
-                float s1 = Mathf.Lerp(0.75f, 1.35f, Mathf.Sin(t * Mathf.PI));
-                rt1.localScale = new Vector3(s1, s1, 1f);
-                Color c1 = auraColor;
-                c1.a = Mathf.Lerp(0.95f, 0f, t);
-                img1.color = c1;
-            }
-
-            if (rt2 != null && img2 != null)
-            {
-                float s2 = Mathf.Lerp(0.6f, 1.5f, t);
-                rt2.localScale = new Vector3(s2, s2, 1f);
-                Color c2 = auraColor;
-                c2.a = Mathf.Lerp(0.45f, 0f, t);
-                img2.color = c2;
-            }
-
-            yield return null;
-        }
-
-        if (ring1 != null) RemoveAndDestroyVFX(ring1);
-        if (ring2 != null) RemoveAndDestroyVFX(ring2);
-    }
-
-    private IEnumerator SpawnPoisonBurstVFX(Transform target)
-    {
-        if (target == null) yield break;
-
-        Color venomColor = new Color(0.68f, 0.25f, 0.95f, 0.9f);
-        Color acidColor = new Color(0.45f, 0.95f, 0.35f, 0.85f);
-
-        GameObject splash = CreateVFXOverlayObject(target, "VenomBurstVFX", new Vector2(190f, 190f), cachedRingSprite, venomColor);
-        GameObject core = CreateVFXOverlayObject(target, "VenomCoreVFX", new Vector2(140f, 140f), cachedSlashSprite, acidColor);
-
-        RectTransform rt1 = splash != null ? splash.GetComponent<RectTransform>() : null;
-        Image img1 = splash != null ? splash.GetComponent<Image>() : null;
-        RectTransform rt2 = core != null ? core.GetComponent<RectTransform>() : null;
-        Image img2 = core != null ? core.GetComponent<Image>() : null;
-
-        float dur = 0.32f;
-        float elapsed = 0f;
-        while (elapsed < dur)
-        {
-            elapsed += Time.deltaTime;
-            float t = elapsed / dur;
-            if (rt1 != null && img1 != null)
-            {
-                float s = Mathf.Lerp(0.4f, 1.45f, t);
-                rt1.localScale = new Vector3(s, s, 1f);
-                Color c = venomColor;
-                c.a = Mathf.Lerp(0.95f, 0f, t);
-                img1.color = c;
-            }
-            if (rt2 != null && img2 != null)
-            {
-                rt2.localRotation = Quaternion.Euler(0f, 0f, t * 120f);
-                float s2 = Mathf.Lerp(0.5f, 1.25f, t);
-                rt2.localScale = new Vector3(s2, s2, 1f);
-                Color c2 = acidColor;
-                c2.a = Mathf.Lerp(0.9f, 0f, t);
-                img2.color = c2;
-            }
-            yield return null;
-        }
-
-        if (splash != null) RemoveAndDestroyVFX(splash);
-        if (core != null) RemoveAndDestroyVFX(core);
-    }
-
-    private IEnumerator SpawnThunderShockVFX(Transform target)
-    {
-        if (target == null) yield break;
-
-        Color boltColor = new Color(1f, 0.94f, 0.28f, 1f);
-        GameObject bolt = CreateVFXOverlayObject(target, "ThunderBoltVFX", new Vector2(90f, 280f), cachedSlashSprite, boltColor);
-        GameObject ring = CreateVFXOverlayObject(target, "ShockRingVFX", new Vector2(210f, 210f), cachedRingSprite, new Color(0.55f, 0.9f, 1f, 0.95f));
-
-        RectTransform boltRt = bolt != null ? bolt.GetComponent<RectTransform>() : null;
-        Image boltImg = bolt != null ? bolt.GetComponent<Image>() : null;
-        if (boltRt != null)
-        {
-            boltRt.localRotation = Quaternion.Euler(0f, 0f, 75f);
-            boltRt.anchoredPosition = new Vector2(0f, 35f);
-        }
-
-        RectTransform ringRt = ring != null ? ring.GetComponent<RectTransform>() : null;
-        Image ringImg = ring != null ? ring.GetComponent<Image>() : null;
-
-        float dur = 0.28f;
-        float elapsed = 0f;
-        while (elapsed < dur)
-        {
-            elapsed += Time.deltaTime;
-            float t = elapsed / dur;
-            if (boltRt != null && boltImg != null)
-            {
-                float flicker = Mathf.Sin(elapsed * 90f) > 0f ? 1f : 0.45f;
-                Color c = boltColor;
-                c.a = (1f - t) * flicker;
-                boltImg.color = c;
-            }
-            if (ringRt != null && ringImg != null)
-            {
-                float s = Mathf.Lerp(0.4f, 1.6f, t);
-                ringRt.localScale = new Vector3(s, s, 1f);
-                Color rc = ringImg.color;
-                rc.a = Mathf.Lerp(0.95f, 0f, t);
-                ringImg.color = rc;
-            }
-            yield return null;
-        }
-
-        if (bolt != null) RemoveAndDestroyVFX(bolt);
-        if (ring != null) RemoveAndDestroyVFX(ring);
-    }
-
-    private GameObject CreateVFXOverlayObject(Transform target, string name, Vector2 size, Sprite sprite, Color color)
-    {
-        Transform parent = target;
-        RectTransform targetRt = target as RectTransform;
-        if (targetRt == null && target != null)
-        {
-            targetRt = target.GetComponent<RectTransform>();
-        }
-        if (targetRt == null) return null;
-
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        go.transform.SetAsLastSibling();
-
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = Vector2.zero;
-        rt.sizeDelta = size;
-
-        Image img = go.AddComponent<Image>();
-        img.sprite = sprite != null ? sprite : cachedWhiteSprite;
-        img.color = color;
-        img.raycastTarget = false;
-
-        activeTempVFX.Add(go);
-        return go;
-    }
-
-    private void RemoveAndDestroyVFX(GameObject vfxObj)
-    {
-        if (vfxObj == null) return;
-        activeTempVFX.Remove(vfxObj);
-        Destroy(vfxObj);
-    }
-
-    private Color GetVisualColor()
-    {
-        if (spriteRenderer != null) return spriteRenderer.color;
-        if (uiImage != null) return uiImage.color;
-        return Color.white;
-    }
-
+    /// <summary>
+    /// Áp dụng màu hiển thị lên <see cref="spriteRenderer"/> và/hoặc <see cref="uiImage"/> hiện có.
+    /// </summary>
+    /// <param name="c">Màu mới cần gán cho hình ảnh nhân vật.</param>
     private void SetVisualColor(Color c)
     {
         if (spriteRenderer != null) spriteRenderer.color = c;

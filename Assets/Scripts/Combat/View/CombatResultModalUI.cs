@@ -1,8 +1,8 @@
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.SceneManagement;
-using System.Collections.Generic;
-using TMPro;
+using UnityEngine; // Thư viện lõi của Unity (MonoBehaviour, GameObject, Transform, RectTransform, Color, Vector2, Debug, ...)
+using UnityEngine.UI; // Thư viện hệ thống UI của Unity (Image, Button, Outline, ...)
+using UnityEngine.SceneManagement; // Thư viện chuyển đổi scene fallback khi GameManager không khả dụng
+using System.Collections.Generic; // Thư viện cung cấp List<T> quản lý các thẻ phần thưởng và tùy chọn mặt xúc xắc
+using TMPro; // Thư viện TextMeshPro hiển thị các tiêu đề, mô tả, thông số và nhãn nút (TextMeshProUGUI)
 
 /// <summary>
 /// CombatResultModalUI — Hiển thị bảng tổng kết trận đấu (Chiến thắng Ải / Chinh phục Trùm cuối / Thất bại Permadeath)
@@ -12,38 +12,66 @@ using TMPro;
 /// </summary>
 public class CombatResultModalUI : MonoBehaviour
 {
+    /// <summary>GameObject gốc của modal phủ toàn màn hình (chứa lớp nền tối backdrop).</summary>
     private GameObject modalRoot;
+    /// <summary>RectTransform của hộp thoại chính ở giữa màn hình để thay đổi kích thước theo ngữ cảnh.</summary>
     private RectTransform dialogRt;
+    /// <summary>Nhãn huy hiệu nhỏ trên đỉnh hộp thoại (ví dụ: Vượt qua ải / Chinh phục hầm ngục / Permadeath).</summary>
     private TextMeshProUGUI badgeTitleText;
+    /// <summary>Tiêu đề lớn nổi bật thể hiện kết quả trận đấu.</summary>
     private TextMeshProUGUI mainHeaderText;
+    /// <summary>Đoạn mô tả phụ giải thích kết quả hoặc hướng dẫn chọn phần thưởng.</summary>
     private TextMeshProUGUI subDescText;
+    /// <summary>Văn bản thông báo số viên xúc xắc vừa mở khóa thêm ô mặt mới.</summary>
     private TextMeshProUGUI unlockBannerText;
+    /// <summary>Khung banner xanh thông báo mở khóa ô mặt mới (ẩn khi thắng trùm cuối hoặc thất bại).</summary>
     private GameObject unlockBannerGo;
+    /// <summary>Container chứa 3 thẻ chọn mặt xúc xắc phần thưởng.</summary>
     private GameObject rewardCardsContainer;
+    /// <summary>Văn bản hiển thị thống kê máu còn lại, số hiệp, cấp kỹ năng hoặc mẹo chiến thuật.</summary>
     private TextMeshProUGUI statsBoxText;
+    /// <summary>Hộp khung chứa phần thống kê tổng kết trận đấu.</summary>
     private GameObject statsBoxGo;
+    /// <summary>Nút hành động chính bên trái (Về Bản Đồ / Chơi lại từ đầu).</summary>
     private Button primaryActionBtn;
+    /// <summary>Nhãn chữ của nút hành động chính.</summary>
     private TextMeshProUGUI primaryActionText;
+    /// <summary>Nút hành động phụ bên phải (Vào Lò Rèn / Về Menu chính).</summary>
     private Button secondaryActionBtn;
+    /// <summary>Nhãn chữ của nút hành động phụ.</summary>
     private TextMeshProUGUI secondaryActionText;
+    /// <summary>Viền nổi bao quanh hộp thoại chính (đổi màu vàng khi thắng, đỏ khi thua).</summary>
     private Outline dialogOutline;
 
+    /// <summary>Danh sách GameObject của các thẻ phần thưởng đã sinh ra để dễ dọn dẹp và cập nhật trạng thái chọn.</summary>
     private readonly List<GameObject> spawnedRewardCardGos = new List<GameObject>();
+    /// <summary>Danh sách tối đa 3 dữ liệu mặt xúc xắc được quay ngẫu nhiên làm phần thưởng vượt ải.</summary>
     private readonly List<DiceFaceData> rolledRewardOptions = new List<DiceFaceData>();
+    /// <summary>Cờ xác nhận người chơi đã chọn một thẻ phần thưởng hay chưa.</summary>
     private bool hasPickedReward = false;
+    /// <summary>Chỉ số (0..2) của thẻ phần thưởng đang được chọn (-1 nếu chưa chọn).</summary>
     private int selectedRewardIdx = -1;
+    /// <summary>Cờ khóa tránh việc cộng mặt xúc xắc phần thưởng vào túi nhiều lần khi bấm chuyển scene.</summary>
     private bool rewardFinalized = false;
 
+    /// <summary>
+    /// Tìm một <see cref="CombatResultModalUI"/> đã có trên <paramref name="parentCanvas"/>,
+    /// hoặc tạo mới hoàn chỉnh toàn bộ hệ thống phân cấp UI nếu chưa tồn tại.
+    /// </summary>
+    /// <param name="parentCanvas">Transform của Canvas gốc chứa modal tổng kết.</param>
+    /// <returns>Instance <see cref="CombatResultModalUI"/> sẵn sàng sử dụng, hoặc <c>null</c> nếu <paramref name="parentCanvas"/> là null.</returns>
     public static CombatResultModalUI ShowOrCreate(Transform parentCanvas)
     {
         if (parentCanvas == null) return null;
 
+        // Tái sử dụng modal nếu đã từng được khởi tạo trước đó trong Canvas
         CombatResultModalUI existing = parentCanvas.GetComponentInChildren<CombatResultModalUI>(true);
         if (existing != null)
         {
             return existing;
         }
 
+        // Tạo GameObject phủ toàn màn hình (stretch) và đưa lên lớp hiển thị trên cùng
         GameObject go = new GameObject("CombatResultModalUI", typeof(RectTransform));
         go.transform.SetParent(parentCanvas, false);
         go.transform.SetAsLastSibling();
@@ -59,13 +87,20 @@ public class CombatResultModalUI : MonoBehaviour
         return ui;
     }
 
+    /// <summary>
+    /// Khởi tạo toàn bộ cấu trúc phân cấp UI cho hộp thoại tổng kết trận đấu:
+    /// lớp phủ tối, khung hộp thoại, huy hiệu đỉnh, tiêu đề, mô tả, banner mở khóa,
+    /// container 3 thẻ thưởng, hộp thống kê và 2 nút điều hướng.
+    /// </summary>
     private void BuildModalHierarchy()
     {
         modalRoot = gameObject;
 
+        // Lớp nền tối bán trong suốt che phủ sàn đấu phía sau
         Image backdrop = modalRoot.AddComponent<Image>();
         backdrop.color = new Color(0.02f, 0.02f, 0.05f, 0.88f);
 
+        // Hộp thoại chính đặt chính giữa màn hình
         GameObject dialog = new GameObject("ResultDialogBox", typeof(RectTransform), typeof(Image), typeof(Outline));
         dialog.transform.SetParent(modalRoot.transform, false);
         dialogRt = dialog.GetComponent<RectTransform>();
@@ -153,14 +188,27 @@ public class CombatResultModalUI : MonoBehaviour
             new Color(1f, 0.82f, 0.25f, 0.95f),
             out secondaryActionText);
 
+        // Ẩn modal cho đến khi được gọi ShowVictory hoặc ShowDefeat
         modalRoot.SetActive(false);
     }
 
+    /// <summary>
+    /// Hiển thị bảng tổng kết Chiến Thắng: tự động phân nhánh giữa Chiến thắng Trùm cuối (hoàn tất toàn bộ hành trình)
+    /// và Vượt ải thường (hiển thị banner mở khóa ô, sinh 3 thẻ phần thưởng để chọn và chuyển sang Bản đồ/Lò Rèn).
+    /// </summary>
+    /// <param name="clearedStage">Chỉ số ải vừa vượt qua (1-based).</param>
+    /// <param name="totalRounds">Tổng số hiệp đã trải qua trong trận đấu.</param>
+    /// <param name="remainingHP">Lượng máu còn lại của Hiệp Sĩ.</param>
+    /// <param name="maxHP">Lượng máu tối đa của Hiệp Sĩ.</param>
+    /// <param name="enemyName">Tên kẻ địch vừa bị tiêu diệt.</param>
+    /// <param name="unlockedDiceCount">Số lượng viên xúc xắc vừa được mở khóa thêm ô mặt.</param>
+    /// <param name="unlockedSlot">Chỉ số ô mặt vừa mở khóa (0-based, hoặc âm nếu không áp dụng).</param>
     public void ShowVictory(int clearedStage, int totalRounds, int remainingHP, int maxHP, string enemyName, int unlockedDiceCount, int unlockedSlot)
     {
         transform.SetAsLastSibling();
         modalRoot.SetActive(true);
 
+        // Xác định tổng số ải để kiểm tra xem đây có phải chiến thắng Trùm cuối không
         GameManager gm = GameManager.ResolveInstance();
         int totalStages = gm != null ? gm.GetTotalStages() : 3;
         bool isFinalBossVictory = clearedStage >= totalStages;
@@ -175,7 +223,8 @@ public class CombatResultModalUI : MonoBehaviour
 
         if (isFinalBossVictory)
         {
-            if (dialogRt != null) dialogRt.sizeDelta = new Vector2(760f, 480f);
+            // Nhánh chiến thắng Trùm cuối: ẩn thẻ thưởng & banner mở khóa, hiển thị tổng kết hành trình
+            if (dialogRt != null) dialogRt.sizeDelta = new Vector2(820f, 600f);
             if (unlockBannerGo != null) unlockBannerGo.SetActive(false);
             if (rewardCardsContainer != null) rewardCardsContainer.SetActive(false);
             if (statsBoxGo != null)
@@ -196,22 +245,24 @@ public class CombatResultModalUI : MonoBehaviour
                 $"Máu Hiệp Sĩ: <b><color=#4ade80>{remainingHP} / {maxHP} HP</color></b>   •   Số hiệp chiến đấu: <b>{totalRounds} Hiệp</b>\n" +
                 $"Kỹ năng Thường: <b>Lv.{normLvl}</b>   •   Kỹ năng Tối thượng: <b>Lv.{ultLvl}</b>";
 
+            // Nút trái: Bắt đầu lượt chơi mới (New Run)
             primaryActionBtn.interactable = true;
             primaryActionBtn.onClick.RemoveAllListeners();
             primaryActionText.text = "CHƠI LẠI TỪ ĐẦU (NEW RUN)";
             primaryActionBtn.onClick.AddListener(() =>
             {
                 if (gm != null) gm.StartNewRun();
-                else SceneManager.LoadScene("CombatScene");
+                else SceneManager.LoadScene(SceneNames.CombatScene);
             });
 
+            // Nút phải: Quay về Menu chính
             secondaryActionBtn.interactable = true;
             secondaryActionBtn.onClick.RemoveAllListeners();
             secondaryActionText.text = "VỀ MENU CHÍNH";
             secondaryActionBtn.onClick.AddListener(() =>
             {
                 if (gm != null) gm.LoadMainMenu();
-                else SceneManager.LoadScene("MainMenu");
+                else SceneManager.LoadScene(SceneNames.MainMenu);
             });
         }
         else
@@ -219,6 +270,7 @@ public class CombatResultModalUI : MonoBehaviour
             // Vượt ải thường (Ải 1 hoặc Ải 2)
             if (dialogRt != null) dialogRt.sizeDelta = new Vector2(860f, 620f);
 
+            // 1. Hiển thị thông báo mở khóa ô mặt xúc xắc mới
             if (unlockBannerGo != null)
             {
                 unlockBannerGo.SetActive(true);
@@ -250,17 +302,17 @@ public class CombatResultModalUI : MonoBehaviour
             if (rewardCardsContainer != null)
             {
                 rewardCardsContainer.SetActive(true);
-                BuildRewardCardsUI(clearedStage, gm);
+                BuildRewardCardsUI(clearedStage);
             }
 
-            // 3. Nút điều hướng
+            // 3. Nút điều hướng: Chốt phần thưởng trước khi chuyển sang Bản đồ hoặc Lò Rèn
             primaryActionBtn.onClick.RemoveAllListeners();
             primaryActionBtn.onClick.AddListener(() =>
             {
                 FinalizeRewardSelection();
                 GameManager activeGm = GameManager.ResolveInstance();
                 if (activeGm != null) activeGm.LoadStageMapScene();
-                else SceneManager.LoadScene("StageMap");
+                else SceneManager.LoadScene(SceneNames.StageMap);
             });
 
             secondaryActionBtn.onClick.RemoveAllListeners();
@@ -269,7 +321,7 @@ public class CombatResultModalUI : MonoBehaviour
                 FinalizeRewardSelection();
                 GameManager activeGm = GameManager.ResolveInstance();
                 if (activeGm != null) activeGm.LoadForgeScene();
-                else SceneManager.LoadScene("TheForge");
+                else SceneManager.LoadScene(SceneNames.TheForge);
             });
 
             // Tự động chọn sẵn Thẻ đầu tiên (card 0) để người chơi có thể bấm Tiếp Tục ngay,
@@ -287,7 +339,12 @@ public class CombatResultModalUI : MonoBehaviour
         }
     }
 
-    private void BuildRewardCardsUI(int clearedStage, GameManager gm)
+    /// <summary>
+    /// Xóa các thẻ phần thưởng cũ, quay ngẫu nhiên 3 mặt xúc xắc theo cấp ải từ <see cref="DiceCatalog"/>
+    /// và dựng giao diện chi tiết cho từng thẻ (độ hiếm, cấp độ, tên, chỉ số, mô tả và nút chọn).
+    /// </summary>
+    /// <param name="clearedStage">Chỉ số ải vừa vượt qua dùng để xác định nhóm phần thưởng phù hợp.</param>
+    private void BuildRewardCardsUI(int clearedStage)
     {
         // Xóa các card cũ
         foreach (GameObject c in spawnedRewardCardGos)
@@ -300,10 +357,12 @@ public class CombatResultModalUI : MonoBehaviour
         hasPickedReward = false;
         rewardFinalized = false;
 
+        // Quay 3 mặt xúc xắc ngẫu nhiên từ danh mục phần thưởng theo ải
         List<DiceFaceData> options = DiceCatalog.RollStageRewardOptions(clearedStage, 3);
         if (options == null || options.Count == 0) return;
         rolledRewardOptions.AddRange(options);
 
+        // Tọa độ X trải đều 3 thẻ từ trái sang phải
         float[] xPositions = new float[] { -255f, 0f, 255f };
 
         for (int i = 0; i < rolledRewardOptions.Count && i < 3; i++)
@@ -355,7 +414,7 @@ public class CombatResultModalUI : MonoBehaviour
 
             // Description / Tooltip
             TextMeshProUGUI descTmp = CreateTMP(cardGo.transform, "Desc", new Vector2(0f, -26f), new Vector2(215f, 36f), 12f, new Color(0.82f, 0.85f, 0.90f, 1f));
-            descTmp.text = GetSkillDescription(face.skillKind, face.valueV);
+            descTmp.text = GetSkillDescription(face.GetResolvedSkillKind(), face.valueV);
 
             // Button label at bottom of card
             GameObject btnLabelGo = new GameObject("BtnLabel", typeof(RectTransform), typeof(Image), typeof(Button));
@@ -392,6 +451,7 @@ public class CombatResultModalUI : MonoBehaviour
     /// Cho phép người chơi nhấp chọn bất kỳ thẻ nào trong 3 thẻ và có thể nhấp lại thẻ khác để đổi nếu chọn nhầm.
     /// Thẻ được chọn sẽ sáng viền vàng nổi bật, 2 thẻ còn lại vẫn tương tác được.
     /// </summary>
+    /// <param name="cardIndex">Chỉ số của thẻ phần thưởng vừa được người chơi nhấp chọn.</param>
     private void OnRewardCardClicked(int cardIndex)
     {
         if (rewardFinalized) return;
@@ -470,6 +530,7 @@ public class CombatResultModalUI : MonoBehaviour
 
     /// <summary>
     /// Chính thức thêm mặt xúc xắc đã chọn vào Pool dự trữ của GameManager khi người chơi bấm nút điều hướng.
+    /// Đảm bảo chỉ thực thi một lần duy nhất thông qua cờ <c>rewardFinalized</c>.
     /// </summary>
     private void FinalizeRewardSelection()
     {
@@ -478,6 +539,7 @@ public class CombatResultModalUI : MonoBehaviour
 
         if (hasPickedReward && rolledRewardOptions != null && rolledRewardOptions.Count > 0)
         {
+            // Kiểm tra an toàn chỉ số thẻ đã chọn, fallback về 0 nếu ngoài phạm vi
             int idxToPick = (selectedRewardIdx >= 0 && selectedRewardIdx < rolledRewardOptions.Count)
                 ? selectedRewardIdx
                 : 0;
@@ -485,17 +547,17 @@ public class CombatResultModalUI : MonoBehaviour
             GameManager activeGm = GameManager.ResolveInstance();
             if (activeGm != null && chosenFace != null)
             {
+                // Nhân bản dữ liệu mặt xúc xắc rồi lưu vào túi dự trữ
                 activeGm.AddFaceToPool(chosenFace.Clone());
                 Debug.Log($"[CombatResult] Đã xác nhận chọn mặt '{chosenFace.faceName}' Lv.{chosenFace.level} vào Pool dự trữ.");
             }
         }
     }
 
-    private void OnRewardCardSelected(int cardIndex, DiceFaceData face, GameManager gm)
-    {
-        OnRewardCardClicked(cardIndex);
-    }
-
+    /// <summary>
+    /// Điều chỉnh màu nền của 2 nút hành động chính/phụ giữa trạng thái nổi bật (sẵn sàng bấm) và mờ (vô hiệu hóa).
+    /// </summary>
+    /// <param name="active"><c>true</c> để hiển thị màu sáng nổi bật, <c>false</c> để làm mờ.</param>
     private void SetActionButtonsHighlighted(bool active)
     {
         if (primaryActionBtn != null)
@@ -511,12 +573,20 @@ public class CombatResultModalUI : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Hiển thị bảng tổng kết Thất Bại (theo quy tắc Permadeath của dòng Roguelike),
+    /// cung cấp thống kê ải dừng chân, mẹo chiến thuật và 2 tùy chọn Thử lại từ Ải 1 hoặc Về Menu chính.
+    /// </summary>
+    /// <param name="failedStage">Chỉ số ải mà Hiệp Sĩ bị đánh bại.</param>
+    /// <param name="totalRounds">Số hiệp đã cầm cự được trong trận đấu.</param>
+    /// <param name="enemyName">Tên kẻ địch đã hạ gục Hiệp Sĩ.</param>
     public void ShowDefeat(int failedStage, int totalRounds, string enemyName)
     {
         transform.SetAsLastSibling();
         modalRoot.SetActive(true);
 
-        if (dialogRt != null) dialogRt.sizeDelta = new Vector2(760f, 480f);
+        // Thu gọn hộp thoại, ẩn các thành phần phần thưởng và đặt hộp thống kê vào giữa
+        if (dialogRt != null) dialogRt.sizeDelta = new Vector2(820f, 600f);
         if (unlockBannerGo != null) unlockBannerGo.SetActive(false);
         if (rewardCardsContainer != null) rewardCardsContainer.SetActive(false);
         if (statsBoxGo != null)
@@ -526,6 +596,7 @@ public class CombatResultModalUI : MonoBehaviour
             if (sbRt != null) sbRt.anchoredPosition = new Vector2(0f, -20f);
         }
 
+        // Chuyển viền hộp thoại sang màu đỏ cảnh báo thất bại
         if (dialogOutline != null)
         {
             dialogOutline.effectColor = new Color(0.95f, 0.25f, 0.25f, 1f);
@@ -540,6 +611,7 @@ public class CombatResultModalUI : MonoBehaviour
             $"📍 Dừng chân tại: <b>Ải {failedStage}/3 ({enemyName})</b>   •   ⏱ Số hiệp cầm cự: <b>{totalRounds} Hiệp</b>\n" +
             "<i>Mẹo: Tích lũy các mặt Năng lượng (NL) và Giáp ảo để tung Kỹ năng Tối thượng gây Thiêu đốt xuyên giáp!</i>";
 
+        // Nút trái: Khởi động lại hành trình mới từ Ải 1
         primaryActionBtn.interactable = true;
         primaryActionBtn.onClick.RemoveAllListeners();
         primaryActionText.text = "THỬ LẠI TỪ ẢI 1 (NEW RUN)";
@@ -547,9 +619,10 @@ public class CombatResultModalUI : MonoBehaviour
         {
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.StartNewRun();
-            else SceneManager.LoadScene("CombatScene");
+            else SceneManager.LoadScene(SceneNames.CombatScene);
         });
 
+        // Nút phải: Quay về Menu chính
         secondaryActionBtn.interactable = true;
         secondaryActionBtn.onClick.RemoveAllListeners();
         secondaryActionText.text = "VỀ MENU CHÍNH";
@@ -557,100 +630,72 @@ public class CombatResultModalUI : MonoBehaviour
         {
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.LoadMainMenu();
-            else SceneManager.LoadScene("MainMenu");
+            else SceneManager.LoadScene(SceneNames.MainMenu);
         });
 
         SetActionButtonsHighlighted(true);
     }
 
-    private Color GetRarityColor(DiceFaceRarity rarity)
-    {
-        switch (rarity)
-        {
-            case DiceFaceRarity.Epic:      return new Color(0.85f, 0.45f, 1f, 1f);
-            
-            case DiceFaceRarity.Rare:      return new Color(0.35f, 0.78f, 1f, 1f);
-            default:                       return new Color(0.75f, 0.80f, 0.85f, 0.9f);
-        }
-    }
+    /// <summary>
+    /// Lấy màu viền đại diện theo độ hiếm của mặt xúc xắc thông qua <see cref="DiceFaceVisualStyle"/>.
+    /// </summary>
+    /// <param name="rarity">Độ hiếm mặt xúc xắc.</param>
+    /// <returns>Màu sắc tương ứng với độ hiếm.</returns>
+    private static Color GetRarityColor(DiceFaceRarity rarity) => DiceFaceVisualStyle.GetRarityColor(rarity);
 
-    private Color GetFaceTypeColor(DiceFaceType type)
-    {
-        switch (type)
-        {
-            case DiceFaceType.Attack: return new Color(0.96f, 0.32f, 0.32f, 1f);
-            case DiceFaceType.Defend: return new Color(0.35f, 0.65f, 1f, 1f);
-            case DiceFaceType.Heal:   return new Color(0.35f, 0.95f, 0.55f, 1f);
-            case DiceFaceType.Energy: return new Color(1f, 0.84f, 0.25f, 1f);
-            case DiceFaceType.Status: return new Color(0.85f, 0.45f, 1f, 1f);
-            default:                  return Color.white;
-        }
-    }
+    /// <summary>
+    /// Lấy màu chữ đại diện theo nhóm loại mặt xúc xắc thông qua <see cref="DiceFaceVisualStyle"/>.
+    /// </summary>
+    /// <param name="type">Loại mặt xúc xắc.</param>
+    /// <returns>Màu sắc tương ứng với loại mặt.</returns>
+    private static Color GetFaceTypeColor(DiceFaceType type) => DiceFaceVisualStyle.GetFaceTypeColor(type);
 
-    private string GetStatDisplayString(DiceFaceData face)
-    {
-        if (face == null) return "";
-        switch (face.skillKind)
-        {
-            case DiceSkillKind.Strike:
-            case DiceSkillKind.HeavySlash:
-            case DiceSkillKind.Vampiric:
-                return $"+{face.valueV} Sát Thương";
-            case DiceSkillKind.Block:
-            case DiceSkillKind.IronWall:
-                return $"+{face.valueV} Giáp Ảo";
-            case DiceSkillKind.Regenerate:
-                return $"+{face.valueV} Hồi Máu";
-            case DiceSkillKind.ManaSpark:
-            case DiceSkillKind.ArcaneSurge:
-                return $"+{face.valueV} Năng Lượng";
-            case DiceSkillKind.PoisonSting:
-                return $"+{face.valueV} Độc Đố";
-            case DiceSkillKind.Ignite:
-                return $"+{face.valueV} Thiêu Đốt";
-            case DiceSkillKind.ShockStun:
-                return $"+{face.valueV} Choáng";
-            default:
-                return face.valueV > 0 ? $"+{face.valueV}" : "Mặt Trống";
-        }
-    }
+    /// <summary>
+    /// Định dạng chuỗi hiển thị chỉ số chính của mặt xúc xắc (ví dụ: +5 ST, +4 Giáp) thông qua <see cref="DiceFaceVisualStyle"/>.
+    /// </summary>
+    /// <param name="face">Dữ liệu mặt xúc xắc.</param>
+    /// <returns>Chuỗi chỉ số đã định dạng.</returns>
+    private static string GetStatDisplayString(DiceFaceData face) => DiceFaceVisualStyle.GetStatDisplayString(face);
 
-    private string GetSkillDescription(DiceSkillKind kind, int val)
-    {
-        switch (kind)
-        {
-            case DiceSkillKind.Strike:      return $"Gây {val} ST vật lý trực tiếp lên kẻ địch.";
-            case DiceSkillKind.Block:       return $"Tạo {val} điểm Giáp cộng dồn qua các lượt.";
-            case DiceSkillKind.Regenerate:  return $"Hồi phục {val} HP lập tức cho Hiệp Sĩ.";
-            case DiceSkillKind.ManaSpark:   return $"Tích lũy {val} Năng Lượng để dùng Kỹ Năng.";
-            case DiceSkillKind.HeavySlash:  return $"Chém mạnh gây {val} ST, tăng nếu có Giáp.";
-            case DiceSkillKind.IronWall:    return $"Phòng thủ kiên cố: +{val} Giáp (+2 nếu đang có Giáp).";
-            case DiceSkillKind.Vampiric:    return $"Gây {val} ST và hồi máu bằng 50% ST.";
-            case DiceSkillKind.PoisonSting: return $"Gây {val} ST và cộng dồn {val} tầng Độc.";
-            case DiceSkillKind.Ignite:      return $"Gây {val} ST và cộng dồn {val} tầng Thiêu Đốt.";
-            case DiceSkillKind.ShockStun:   return $"Gây {val} ST và làm choáng kẻ địch.";
-            case DiceSkillKind.ArcaneSurge: return $"Bộc phá ma pháp: +{val} NL tức thì.";
-            default:                        return "Mặt xúc xắc chiến thuật cơ bản.";
-        }
-    }
+    /// <summary>
+    /// Lấy mô tả ngắn gọn của kỹ năng mặt xúc xắc kèm giá trị hiệu lực thông qua <see cref="DiceFaceVisualStyle"/>.
+    /// </summary>
+    /// <param name="kind">Loại kỹ năng của mặt xúc xắc.</param>
+    /// <param name="val">Giá trị hiệu lực cơ bản.</param>
+    /// <returns>Chuỗi mô tả hiệu ứng kỹ năng.</returns>
+    private static string GetSkillDescription(DiceSkillKind kind, int val) => DiceFaceVisualStyle.GetSkillDescription(kind, val);
 
-    private TextMeshProUGUI CreateTMP(Transform parent, string name, Vector2 pos, Vector2 size, float fontSize, Color color)
+    /// <summary>
+    /// Hàm tiện ích tạo nhanh một đối tượng <see cref="TextMeshProUGUI"/> căn giữa với vị trí và kích thước chỉ định.
+    /// </summary>
+    /// <param name="parent">Transform cha.</param>
+    /// <param name="name">Tên GameObject của nhãn.</param>
+    /// <param name="pos">Vị trí neo (<c>anchoredPosition</c>).</param>
+    /// <param name="size">Kích thước khung chữ (<c>sizeDelta</c>).</param>
+    /// <param name="fontSize">Cỡ chữ.</param>
+    /// <param name="color">Màu chữ.</param>
+    /// <returns>Thành phần <see cref="TextMeshProUGUI"/> vừa tạo.</returns>
+    private static TextMeshProUGUI CreateTMP(Transform parent, string name, Vector2 pos, Vector2 size, float fontSize, Color color)
     {
-        GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.GetComponent<RectTransform>();
+        TextMeshProUGUI tmp = UIBuilder.CreateTMP(parent, name, string.Empty, fontSize, color, TextAlignmentOptions.Center);
+        RectTransform rt = tmp.rectTransform;
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
-
-        TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
-        tmp.fontSize = fontSize;
-        tmp.color = color;
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.raycastTarget = false;
         return tmp;
     }
 
-    private Button CreateActionButton(
+    /// <summary>
+    /// Hàm tiện ích tạo nhanh một nút hành động có nền, viền và nhãn chữ trắng cỡ 15.5 thông qua <see cref="UIBuilder"/>.
+    /// </summary>
+    /// <param name="parent">Transform cha.</param>
+    /// <param name="name">Tên GameObject của nút.</param>
+    /// <param name="pos">Vị trí neo.</param>
+    /// <param name="size">Kích thước nút.</param>
+    /// <param name="bgColor">Màu nền nút.</param>
+    /// <param name="outlineColor">Màu viền nút.</param>
+    /// <param name="labelTmp">Trả ra nhãn chữ bên trong nút để cập nhật văn bản động.</param>
+    /// <returns>Thành phần <see cref="Button"/> vừa tạo.</returns>
+    private static Button CreateActionButton(
         Transform parent,
         string name,
         Vector2 pos,
@@ -659,24 +704,6 @@ public class CombatResultModalUI : MonoBehaviour
         Color outlineColor,
         out TextMeshProUGUI labelTmp)
     {
-        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Outline), typeof(Button));
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.GetComponent<RectTransform>();
-        rt.anchoredPosition = pos;
-        rt.sizeDelta = size;
-
-        Image img = go.GetComponent<Image>();
-        img.color = bgColor;
-
-        Outline ol = go.GetComponent<Outline>();
-        ol.effectColor = outlineColor;
-        ol.effectDistance = new Vector2(1.8f, -1.8f);
-
-        Button btn = go.GetComponent<Button>();
-        btn.targetGraphic = img;
-
-        labelTmp = CreateTMP(go.transform, "Label", Vector2.zero, size - new Vector2(12f, 6f), 15.5f, Color.white);
-        labelTmp.fontStyle = FontStyles.Bold;
-        return btn;
+        return UIBuilder.CreateButton(parent, name, string.Empty, pos, size, bgColor, outlineColor, Color.white, 15.5f, null, out labelTmp);
     }
 }

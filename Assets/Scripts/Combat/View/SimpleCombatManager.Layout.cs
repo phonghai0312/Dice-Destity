@@ -1,16 +1,25 @@
-using UnityEngine;
-using UnityEngine.UI;
-using System.Collections;
-using System.Collections.Generic;
+using TMPro; // Thư viện TextMeshPro dùng để tạo và tùy chỉnh các nhãn văn bản UI (TextMeshProUGUI)
+using UnityEngine; // Thư viện lõi của Unity (Canvas, Transform, RectTransform, GameObject, Vector2, Color, ...)
+using UnityEngine.UI; // Thư viện hệ thống UI của Unity (Image, Button, Outline, ...)
 
+/// <summary>
+/// Phần (partial) chuyên trách áp dụng bố cục sàn đấu thiết kế mới và khởi tạo các lớp phủ HUD runtime
+/// cho <see cref="SimpleCombatManager"/>.
+/// </summary>
 public partial class SimpleCombatManager
 {
+    /// <summary>
+    /// Tìm Canvas gốc trong scene và ủy quyền cho <see cref="CombatArenaLayout"/> định dạng lại
+    /// toàn bộ bố cục chiến đấu: thanh tiêu đề, khu vực Hiệp Sĩ, khu vực Quái Vật và khay xúc xắc.
+    /// </summary>
     private void ApplyRedesignedCombatLayout()
     {
-        Canvas canvas = FindAnyObjectByType<Canvas>();
+        Canvas canvas = UIBuilder.FindRootCanvas();
         if (canvas == null) return;
 
         Transform root = canvas.transform;
+
+        // Áp dụng bố cục và phong cách cho từng phân khu trên màn hình chiến đấu
         CombatArenaLayout.StyleHeader(root);
         playerTargetRing = CombatArenaLayout.StylePlayer(root, playerEntity != null ? playerEntity.transform : null, playerHPFill, playerHPLabel);
         CombatArenaLayout.StyleEnemy(root, enemyEntity != null ? enemyEntity.transform : null, enemyHPFill, enemyHPLabel,
@@ -18,10 +27,22 @@ public partial class SimpleCombatManager
         CombatArenaLayout.StyleTray(root, diceSlots, rerollButton, undoButton, endTurnButton);
     }
 
+    /// <summary>
+    /// Đảm bảo tất cả các phần tử UI phủ (overlay) cần thiết trong trận đấu đều tồn tại lúc runtime:
+    /// nhãn lượt, thanh trạng thái Hiệp Sĩ/Quái Vật, banner ý định địch, tiến trình ải, tooltip,
+    /// nút Undo, thanh kỹ năng nhân vật và menu tạm dừng.
+    /// </summary>
     private void EnsureRuntimeCombatOverlays()
     {
-        Canvas rootCanvas = FindAnyObjectByType<Canvas>();
+        Canvas rootCanvas = UIBuilder.FindRootCanvas();
         if (rootCanvas == null) return;
+
+        // Cache TurnBadge label once instead of GameObject.Find every update
+        Transform turnBadgeTr = rootCanvas.transform.Find("TurnBadge");
+        if (turnBadgeTr != null)
+        {
+            turnBadgeLabel = turnBadgeTr.GetComponentInChildren<TextMeshProUGUI>();
+        }
 
         // 1. Nhãn trạng thái & Giáp của Player (đặt ngay dưới Thanh Máu Hiệp Sĩ, không đè lên tên)
         if (playerEntity != null && playerStatusLabel == null)
@@ -31,8 +52,7 @@ public partial class SimpleCombatManager
                 "PlayerStatusPanel",
                 new Vector2(-450f, -195f),
                 new Vector2(340f, 34f),
-                new Color(0.08f, 0.09f, 0.14f, 0.95f));
-            CombatArenaLayout.EnsureOutline(pBadgeBg, new Color(0.75f, 0.58f, 0.22f, 0.85f), 1.2f);
+                new Color(0.75f, 0.58f, 0.22f, 0.85f));
 
             playerStatusLabel = CreateOverlayLabel(
                 pBadgeBg.transform,
@@ -51,8 +71,7 @@ public partial class SimpleCombatManager
                 "EnemyStatusPanel",
                 new Vector2(450f, -195f),
                 new Vector2(340f, 34f),
-                new Color(0.08f, 0.09f, 0.14f, 0.95f));
-            CombatArenaLayout.EnsureOutline(eBadgeBg, new Color(0.75f, 0.58f, 0.22f, 0.85f), 1.2f);
+                new Color(0.75f, 0.58f, 0.22f, 0.85f));
 
             enemyStatusLabel = CreateOverlayLabel(
                 eBadgeBg.transform,
@@ -65,14 +84,19 @@ public partial class SimpleCombatManager
 
         // 3. Banner Ý Định Quái Vật (Enemy Intent)
         GameObject sceneIntentTextGo = GameObject.Find("IntentText");
-        if (sceneIntentTextGo != null && tmpType != null)
+        if (sceneIntentTextGo != null)
         {
-            enemyIntentLabel = sceneIntentTextGo.GetComponent(tmpType);
-            tmpType.GetProperty("fontSize")?.SetValue(enemyIntentLabel, 17.5f);
-            tmpType.GetProperty("color")?.SetValue(enemyIntentLabel, new Color(1f, 0.94f, 0.78f, 1f));
+            // Tái sử dụng nhãn IntentText đã có sẵn trong scene và chuẩn hóa lại cỡ chữ/màu sắc
+            enemyIntentLabel = sceneIntentTextGo.GetComponent<TextMeshProUGUI>();
+            if (enemyIntentLabel != null)
+            {
+                enemyIntentLabel.fontSize = 17.5f;
+                enemyIntentLabel.color = new Color(1f, 0.94f, 0.78f, 1f);
+            }
         }
         else if (enemyEntity != null && enemyIntentLabel == null)
         {
+            // Nếu scene chưa có thì tự tạo mới khung nền, viền cảnh báo và nhãn văn bản Intent
             GameObject intentBg = new GameObject("EnemyIntentBanner");
             intentBg.transform.SetParent(rootCanvas.transform, false);
             RectTransform bgRt = intentBg.AddComponent<RectTransform>();
@@ -112,6 +136,7 @@ public partial class SimpleCombatManager
                 15.5f,
                 new Color(0.95f, 0.9f, 0.75f, 1f));
 
+            // Ẩn mặc định banner tiến trình sau khi khởi tạo
             progBg.SetActive(false);
         }
 
@@ -140,12 +165,14 @@ public partial class SimpleCombatManager
                 16.5f,
                 new Color(0.92f, 0.96f, 1f, 1f));
 
+            // Đặt trạng thái gợi ý mặc định (ẩn panel cho tới khi hover vào xúc xắc/kỹ năng)
             SetDefaultHintText();
         }
 
         // 6. Tạo nút UNDO đặt ngang hàng với nút RE-ROLL trong Khay Xúc Xắc
         if (undoButton == null && rerollButton != null)
         {
+            // Nhân bản từ nút Reroll để đồng bộ giao diện, sau đó căn chỉnh vị trí và xóa listener cũ
             GameObject undoObj = Instantiate(rerollButton.gameObject, rerollButton.transform.parent);
             undoObj.name = "UndoButton";
             RectTransform undoRt = undoObj.GetComponent<RectTransform>();
@@ -179,43 +206,15 @@ public partial class SimpleCombatManager
         PauseMenuUI.AttachToCanvas(rootCanvas.transform);
     }
 
-    private Button CreateSkillButton(
-        Transform parent,
-        string name,
-        Vector2 anchoredPos,
-        Vector2 size,
-        Color bgColor,
-        Color outlineColor,
-        UnityEngine.Events.UnityAction onClickAction)
-    {
-        GameObject btnGo = new GameObject(name);
-        btnGo.transform.SetParent(parent, false);
-        RectTransform rt = btnGo.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-
-        Image img = btnGo.AddComponent<Image>();
-        img.color = bgColor;
-        CombatArenaLayout.EnsureOutline(btnGo, outlineColor, 1.4f);
-
-        Button btn = btnGo.AddComponent<Button>();
-        btn.targetGraphic = img;
-        btn.onClick.AddListener(onClickAction);
-
-        CreateOverlayLabel(
-            btnGo.transform,
-            "SkillCaption",
-            Vector2.zero,
-            size - new Vector2(10f, 4f),
-            13.5f,
-            Color.white);
-
-        return btn;
-    }
-
+    /// <summary>
+    /// Tạo một tấm panel dạng viên thuốc (pill) nền tối kèm viền nổi để chứa nhãn trạng thái hoặc tiến trình.
+    /// </summary>
+    /// <param name="parent">Transform cha gắn panel.</param>
+    /// <param name="name">Tên GameObject của panel.</param>
+    /// <param name="anchoredPos">Vị trí neo (<c>anchoredPosition</c>).</param>
+    /// <param name="size">Kích thước rộng x cao (<c>sizeDelta</c>).</param>
+    /// <param name="outlineColor">Màu viền <see cref="Outline"/> bao quanh panel.</param>
+    /// <returns>GameObject của panel vừa được khởi tạo.</returns>
     private GameObject CreateStatusPillPanel(
         Transform parent,
         string name,
@@ -223,24 +222,22 @@ public partial class SimpleCombatManager
         Vector2 size,
         Color outlineColor)
     {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0.5f, 0.5f);
-        rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-
-        Image bg = go.AddComponent<Image>();
-        bg.color = new Color(0.06f, 0.07f, 0.12f, 0.88f);
-        bg.raycastTarget = false;
-
-        CombatArenaLayout.EnsureOutline(go, outlineColor, 1.2f);
-        return go;
+        RectTransform rt = UIBuilder.CreatePanel(parent, name, new Color(0.06f, 0.07f, 0.12f, 0.88f), size, anchoredPos);
+        CombatArenaLayout.EnsureOutline(rt.gameObject, outlineColor, 1.2f);
+        return rt.gameObject;
     }
 
-    private Component CreateOverlayLabel(
+    /// <summary>
+    /// Tạo nhanh một nhãn văn bản <see cref="TextMeshProUGUI"/> căn giữa phục vụ cho các lớp phủ HUD.
+    /// </summary>
+    /// <param name="parent">Transform cha gắn nhãn.</param>
+    /// <param name="name">Tên GameObject của nhãn.</param>
+    /// <param name="anchoredPos">Vị trí neo tương đối so với cha.</param>
+    /// <param name="size">Kích thước khung chữ.</param>
+    /// <param name="fontSize">Cỡ chữ.</param>
+    /// <param name="color">Màu chữ.</param>
+    /// <returns>Thành phần <see cref="TextMeshProUGUI"/> vừa tạo.</returns>
+    private TextMeshProUGUI CreateOverlayLabel(
         Transform parent,
         string name,
         Vector2 anchoredPos,
@@ -248,22 +245,10 @@ public partial class SimpleCombatManager
         float fontSize,
         Color color)
     {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
+        TextMeshProUGUI tmp = UIBuilder.CreateTMP(parent, name, string.Empty, fontSize, color, TextAlignmentOptions.Center);
+        RectTransform rt = tmp.rectTransform;
         rt.anchoredPosition = anchoredPos;
         rt.sizeDelta = size;
-
-        if (tmpType != null)
-        {
-            Component tmp = go.AddComponent(tmpType);
-            tmpType.GetProperty("fontSize")?.SetValue(tmp, fontSize);
-            tmpType.GetProperty("color")?.SetValue(tmp, color);
-            tmpType.GetProperty("alignment")?.SetValue(tmp, 514); // Center
-            tmpType.GetProperty("raycastTarget")?.SetValue(tmp, false);
-            return tmp;
-        }
-
-        return null;
+        return tmp;
     }
 }

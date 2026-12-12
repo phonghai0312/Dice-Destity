@@ -1,84 +1,44 @@
-using UnityEngine;
+using UnityEngine; // Cung cấp kiểu dữ liệu Color của Unity Engine
 
+/// <summary>
+/// Lớp tĩnh nội bộ làm cầu nối (facade) cho các file trong module Lò Rèn (Forge),
+/// chuyển tiếp lời gọi lấy màu sắc, nhãn và mô tả thẻ mặt xúc xắc sang <see cref="DiceFaceVisualStyle"/>.
+/// </summary>
 internal static class ForgeCardStyle
 {
-    internal static Color GetRarityColor(DiceFaceRarity rarity)
-    {
-        switch (rarity)
-        {
-            case DiceFaceRarity.Epic: return new Color(0.85f, 0.45f, 1f, 1f);
-            case DiceFaceRarity.Rare: return new Color(0.35f, 0.78f, 1f, 1f);
-            default:                  return new Color(0.75f, 0.80f, 0.85f, 0.9f);
-        }
-    }
+    /// <summary>
+    /// Lấy màu sắc đại diện cho bậc độ hiếm của mặt xúc xắc.
+    /// </summary>
+    /// <param name="rarity">Bậc độ hiếm của mặt xúc xắc.</param>
+    /// <returns>Màu <see cref="Color"/> tương ứng với bậc độ hiếm.</returns>
+    internal static Color GetRarityColor(DiceFaceRarity rarity) => DiceFaceVisualStyle.GetRarityColor(rarity);
 
-    internal static string GetRarityLabel(DiceFaceRarity rarity)
-    {
-        switch (rarity)
-        {
-            case DiceFaceRarity.Epic: return "SỬ THI";
-            case DiceFaceRarity.Rare: return "HIẾM";
-            default:                  return "THƯỜNG";
-        }
-    }
+    /// <summary>
+    /// Lấy nhãn tiếng Việt in hoa của bậc độ hiếm mặt xúc xắc.
+    /// </summary>
+    /// <param name="rarity">Bậc độ hiếm của mặt xúc xắc.</param>
+    /// <returns>Chuỗi nhãn độ hiếm.</returns>
+    internal static string GetRarityLabel(DiceFaceRarity rarity) => DiceFaceVisualStyle.GetRarityLabel(rarity);
 
-    internal static Color GetFaceTypeColor(DiceFaceType type)
-    {
-        switch (type)
-        {
-            case DiceFaceType.Attack: return new Color(0.96f, 0.32f, 0.32f, 1f);
-            case DiceFaceType.Defend: return new Color(0.35f, 0.65f, 1f, 1f);
-            case DiceFaceType.Heal:   return new Color(0.35f, 0.95f, 0.55f, 1f);
-            case DiceFaceType.Energy: return new Color(1f, 0.84f, 0.25f, 1f);
-            case DiceFaceType.Status: return new Color(0.85f, 0.45f, 1f, 1f);
-            default:                  return Color.white;
-        }
-    }
+    /// <summary>
+    /// Lấy màu sắc đặc trưng theo nhóm loại mặt xúc xắc.
+    /// </summary>
+    /// <param name="type">Loại nhóm mặt xúc xắc.</param>
+    /// <returns>Màu <see cref="Color"/> đại diện cho nhóm loại mặt.</returns>
+    internal static Color GetFaceTypeColor(DiceFaceType type) => DiceFaceVisualStyle.GetFaceTypeColor(type);
 
-    internal static string GetStatDisplayString(DiceFaceData face)
-    {
-        if (face == null) return "";
-        switch (face.skillKind)
-        {
-            case DiceSkillKind.Strike:
-            case DiceSkillKind.HeavySlash:
-            case DiceSkillKind.Vampiric:
-                return $"+{face.valueV} Sát Thương";
-            case DiceSkillKind.Block:
-            case DiceSkillKind.IronWall:
-                return $"+{face.valueV} Giáp Ảo";
-            case DiceSkillKind.Regenerate:
-                return $"+{face.valueV} Hồi Máu";
-            case DiceSkillKind.ManaSpark:
-            case DiceSkillKind.ArcaneSurge:
-                return $"+{face.valueV} Năng Lượng";
-            case DiceSkillKind.PoisonSting:
-                return $"+{face.valueV} Độc Tố";
-            case DiceSkillKind.Ignite:
-                return $"+{face.valueV} Thiêu Đốt";
-            case DiceSkillKind.ShockStun:
-                return $"+{face.valueV} Choáng";
-            default:
-                return face.valueV > 0 ? $"+{face.valueV}" : "Mặt Trống";
-        }
-    }
+    /// <summary>
+    /// Lấy chuỗi hiển thị chỉ số chính của mặt xúc xắc (ví dụ: "+5 Sát Thương").
+    /// </summary>
+    /// <param name="face">Dữ liệu mặt xúc xắc.</param>
+    /// <returns>Chuỗi mô tả chỉ số chính.</returns>
+    internal static string GetStatDisplayString(DiceFaceData face) => DiceFaceVisualStyle.GetStatDisplayString(face);
 
-    internal static string GetSkillDescription(DiceSkillKind kind, int val)
-    {
-        switch (kind)
-        {
-            case DiceSkillKind.Strike:      return $"Gây {val} ST vật lý trực tiếp.";
-            case DiceSkillKind.Block:       return $"Tạo {val} điểm Giáp ảo.";
-            case DiceSkillKind.Regenerate:  return $"Hồi phục {val} HP lập tức.";
-            case DiceSkillKind.ManaSpark:   return $"Tích lũy {val} Năng Lượng.";
-            case DiceSkillKind.HeavySlash:  return $"Chém mạnh gây {val} ST.";
-            case DiceSkillKind.IronWall:    return $"Phòng thủ kiên cố: +{val} Giáp.";
-            case DiceSkillKind.Vampiric:    return $"Gây {val} ST và hồi 50% HP.";
-            case DiceSkillKind.PoisonSting: return $"Gây {val} ST và {val} tầng Độc.";
-            case DiceSkillKind.Ignite:      return $"Gây {val} ST và {val} tầng Thiêu Đốt.";
-            case DiceSkillKind.ShockStun:   return $"Gây {val} ST và làm choáng.";
-            case DiceSkillKind.ArcaneSurge: return $"Bộc phá ma pháp: +{val} NL.";
-            default:                        return "Mặt xúc xắc chiến thuật.";
-        }
-    }
+    /// <summary>
+    /// Lấy câu mô tả tác dụng chi tiết của kỹ năng mặt xúc xắc.
+    /// </summary>
+    /// <param name="kind">Loại kỹ năng của mặt xúc xắc.</param>
+    /// <param name="val">Giá trị chỉ số V của mặt.</param>
+    /// <returns>Chuỗi mô tả tác dụng của kỹ năng.</returns>
+    internal static string GetSkillDescription(DiceSkillKind kind, int val) => DiceFaceVisualStyle.GetSkillDescription(kind, val);
 }

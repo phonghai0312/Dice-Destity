@@ -1,15 +1,21 @@
-using UnityEngine;
-using UnityEngine.UI;
-using System.Collections.Generic;
+using TMPro; // Thư viện TextMeshPro dùng để căn chỉnh cỡ chữ, màu sắc và căn lề của các nhãn TMP_Text
+using UnityEngine; // Thư viện lõi của Unity (Transform, RectTransform, GameObject, Vector2, Color, ...)
+using UnityEngine.UI; // Thư viện hệ thống UI của Unity (Image, Button, Outline, ...)
+using System.Collections.Generic; // Thư viện cung cấp List<T> cho danh sách các ô xúc xắc
 
+/// <summary>
+/// Lớp tiện ích tĩnh chuyên định dạng bố cục (layout) và thẩm mỹ cho toàn bộ sàn đấu chiến thuật:
+/// thanh tiêu đề trên cùng, khu vực Hiệp Sĩ, khu vực Quái Vật, bệ bóng/vòng mục tiêu và khay xúc xắc đáy màn hình.
+/// </summary>
 internal static class CombatArenaLayout
 {
-    private static Sprite cachedSoftOvalSprite;
-    private static readonly System.Type tmpType = typeof(TMPro.TextMeshProUGUI);
-
+    /// <summary>
+    /// Định dạng phân khu đỉnh màn hình: làm dịu lớp phủ tối <c>DarkOverlay</c>, ẩn các chi tiết trang trí tĩnh cũ
+    /// và căn chỉnh vị trí, màu nền, viền cho huy hiệu lượt (<c>TurnBadge</c>).
+    /// </summary>
+    /// <param name="canvasTr">Transform của Canvas gốc chứa giao diện chiến đấu.</param>
     internal static void StyleHeader(Transform canvasTr)
     {
-        EnsureSoftOvalSprite();
 
         // 1. Làm dịu lớp phủ tối (DarkOverlay) để hình nền hầm ngục sắc nét và có chiều sâu hơn
         Transform darkOverlayTr = canvasTr.Find("DarkOverlay");
@@ -56,6 +62,15 @@ internal static class CombatArenaLayout
 
     }
 
+    /// <summary>
+    /// Định dạng khu vực đứng và cụm HUD (tên, khung máu, ruột thanh máu, nhãn chỉ số máu) của Hiệp Sĩ ở bên trái sàn đấu,
+    /// đồng thời tạo bệ bóng đổ và vòng sáng chỉ định mục tiêu.
+    /// </summary>
+    /// <param name="canvasTr">Transform của Canvas gốc.</param>
+    /// <param name="player">Transform vùng hiển thị nhân vật Hiệp Sĩ.</param>
+    /// <param name="playerHPFill">Ảnh ruột thanh máu của Hiệp Sĩ.</param>
+    /// <param name="playerHPLabel">Component nhãn hiển thị chỉ số máu của Hiệp Sĩ.</param>
+    /// <returns>Thành phần <see cref="Image"/> của vòng sáng mục tiêu dưới chân Hiệp Sĩ.</returns>
     internal static Image StylePlayer(Transform canvasTr, Transform player, Image playerHPFill, Component playerHPLabel)
     {
         Image playerTargetRing = null;
@@ -73,6 +88,7 @@ internal static class CombatArenaLayout
                 pAreaRt.sizeDelta = new Vector2(290f, 340f);
             }
 
+            // Gỡ bỏ khung hộp vuông cũ và dựng bệ bóng + vòng sáng mục tiêu màu xanh lam
             CleanCharacterFrameBox(player);
             CreateCharacterPedestalAndHighlight(
                 player,
@@ -91,16 +107,17 @@ internal static class CombatArenaLayout
             hlRt.anchoredPosition = new Vector2(-450f, -124f);
             hlRt.sizeDelta = new Vector2(320f, 30f);
 
-            if (tmpType != null)
+            TMP_Text tmp = heroLabelTr.GetComponent<TMP_Text>();
+            if (tmp != null)
             {
-                Component tmp = heroLabelTr.GetComponent(tmpType);
-                if (tmp != null) tmpType.GetProperty("text")?.SetValue(tmp, "HIỆP SĨ BẤT KHUẤT");
-                tmpType.GetProperty("fontSize")?.SetValue(tmp, 19f);
-                tmpType.GetProperty("color")?.SetValue(tmp, new Color(0.96f, 0.84f, 0.45f, 1f));
-                tmpType.GetProperty("alignment")?.SetValue(tmp, 514);
+                tmp.text = "HIỆP SĨ BẤT KHUẤT";
+                tmp.fontSize = 19f;
+                tmp.color = new Color(0.96f, 0.84f, 0.45f, 1f);
+                tmp.alignment = TextAlignmentOptions.Center;
             }
         }
 
+        // Định dạng nền và viền thanh máu Hiệp Sĩ
         Transform heroHpBgTr = canvasTr.Find("Hero_HPBg");
         if (heroHpBgTr != null)
         {
@@ -116,11 +133,13 @@ internal static class CombatArenaLayout
             EnsureOutline(heroHpBgTr.gameObject, new Color(0.75f, 0.58f, 0.18f, 0.8f), 1.5f);
         }
 
+        // Đặt màu xanh lá cho ruột thanh máu Hiệp Sĩ
         if (playerHPFill != null)
         {
             playerHPFill.color = new Color(0.2f, 0.78f, 0.38f, 1f);
         }
 
+        // Căn chỉnh nhãn số máu nằm chồng chính giữa thanh máu và nổi lên trên cùng
         if (playerHPLabel != null)
         {
             RectTransform hpLblRt = playerHPLabel.GetComponent<RectTransform>();
@@ -133,17 +152,29 @@ internal static class CombatArenaLayout
                 hpLblRt.sizeDelta = new Vector2(300f, 26f);
                 hpLblRt.SetAsLastSibling();
             }
-            if (tmpType != null)
+            if (playerHPLabel is TMP_Text hpTmp)
             {
-                tmpType.GetProperty("fontSize")?.SetValue(playerHPLabel, 16.5f);
-                tmpType.GetProperty("color")?.SetValue(playerHPLabel, Color.white);
-                tmpType.GetProperty("alignment")?.SetValue(playerHPLabel, 514);
+                hpTmp.fontSize = 16.5f;
+                hpTmp.color = Color.white;
+                hpTmp.alignment = TextAlignmentOptions.Center;
             }
         }
 
         return playerTargetRing;
     }
 
+    /// <summary>
+    /// Định dạng khu vực đứng và cụm HUD của Quái Vật ở bên phải sàn đấu (đối xứng với Hiệp Sĩ),
+    /// bao gồm bệ bóng, vòng sáng mục tiêu, banner Ý định Quái Vật, tên và thanh máu.
+    /// </summary>
+    /// <param name="canvasTr">Transform của Canvas gốc.</param>
+    /// <param name="enemy">Transform vùng hiển thị Quái Vật.</param>
+    /// <param name="enemyHPFill">Ảnh ruột thanh máu Quái Vật.</param>
+    /// <param name="enemyHPLabel">Component nhãn số máu Quái Vật.</param>
+    /// <param name="enemyNameLabel">Component nhãn tên Quái Vật.</param>
+    /// <param name="enemyTargetRing">Trả ra Image vòng sáng mục tiêu dưới chân Quái Vật.</param>
+    /// <param name="enemyIntentBgImage">Trả ra Image nền của banner Ý định Quái Vật (nếu tìm thấy).</param>
+    /// <param name="enemyIntentOutline">Trả ra Outline viền của banner Ý định Quái Vật (nếu tìm thấy).</param>
     internal static void StyleEnemy(Transform canvasTr, Transform enemy, Image enemyHPFill, Component enemyHPLabel,
         Component enemyNameLabel, out Image enemyTargetRing, out Image enemyIntentBgImage, out Outline enemyIntentOutline)
     {
@@ -163,6 +194,7 @@ internal static class CombatArenaLayout
                 eAreaRt.sizeDelta = new Vector2(300f, 340f);
             }
 
+            // Gỡ khung vuông cũ và tạo bệ bóng + vòng sáng mục tiêu màu đỏ cam
             CleanCharacterFrameBox(enemy);
             CreateCharacterPedestalAndHighlight(
                 enemy,
@@ -201,14 +233,15 @@ internal static class CombatArenaLayout
                 elRt.anchoredPosition = new Vector2(450f, -124f);
                 elRt.sizeDelta = new Vector2(350f, 30f);
             }
-            if (tmpType != null)
+            if (enemyNameLabel is TMP_Text enemyNameTmp)
             {
-                tmpType.GetProperty("fontSize")?.SetValue(enemyNameLabel, 19f);
-                tmpType.GetProperty("color")?.SetValue(enemyNameLabel, new Color(1f, 0.75f, 0.45f, 1f));
-                tmpType.GetProperty("alignment")?.SetValue(enemyNameLabel, 514);
+                enemyNameTmp.fontSize = 19f;
+                enemyNameTmp.color = new Color(1f, 0.75f, 0.45f, 1f);
+                enemyNameTmp.alignment = TextAlignmentOptions.Center;
             }
         }
 
+        // Định dạng nền và viền đỏ cho khung thanh máu Quái Vật
         Transform enemyHpBgTr = canvasTr.Find("Enemy_HPBg");
         if (enemyHpBgTr != null)
         {
@@ -224,11 +257,13 @@ internal static class CombatArenaLayout
             EnsureOutline(enemyHpBgTr.gameObject, new Color(0.85f, 0.28f, 0.25f, 0.8f), 1.5f);
         }
 
+        // Đặt màu đỏ cho ruột thanh máu Quái Vật
         if (enemyHPFill != null)
         {
             enemyHPFill.color = new Color(0.86f, 0.22f, 0.22f, 1f);
         }
 
+        // Căn chỉnh nhãn chỉ số máu Quái Vật nằm chính giữa và trên cùng thanh máu
         if (enemyHPLabel != null)
         {
             RectTransform eHpLblRt = enemyHPLabel.GetComponent<RectTransform>();
@@ -241,16 +276,25 @@ internal static class CombatArenaLayout
                 eHpLblRt.sizeDelta = new Vector2(300f, 26f);
                 eHpLblRt.SetAsLastSibling();
             }
-            if (tmpType != null)
+            if (enemyHPLabel is TMP_Text enemyHpTmp)
             {
-                tmpType.GetProperty("fontSize")?.SetValue(enemyHPLabel, 16.5f);
-                tmpType.GetProperty("color")?.SetValue(enemyHPLabel, Color.white);
-                tmpType.GetProperty("alignment")?.SetValue(enemyHPLabel, 514);
+                enemyHpTmp.fontSize = 16.5f;
+                enemyHpTmp.color = Color.white;
+                enemyHpTmp.alignment = TextAlignmentOptions.Center;
             }
         }
 
     }
 
+    /// <summary>
+    /// Định dạng phân khu Khay Xúc Xắc (<c>DiceTray</c>) ở đáy màn hình:
+    /// cột trái chứa tiêu đề, cột giữa căn 3 thẻ xúc xắc và cột phải bố trí các nút Re-roll, Undo, End Turn.
+    /// </summary>
+    /// <param name="canvasTr">Transform của Canvas gốc.</param>
+    /// <param name="diceSlots">Danh sách các GameObject thẻ xúc xắc cần sắp xếp.</param>
+    /// <param name="rerollButton">Nút Gieo lại (Re-roll).</param>
+    /// <param name="undoButton">Nút Hoàn tác (Undo).</param>
+    /// <param name="endTurnButton">Nút Kết thúc lượt (End Turn).</param>
     internal static void StyleTray(Transform canvasTr, List<GameObject> diceSlots, Button rerollButton, Button undoButton, Button endTurnButton)
     {
         // 4. PHÂN KHU 4: KHAY XÚC XẮC & BẢNG ĐIỀU KHIỂN ĐÁY MÀN HÌNH (DiceTray)
@@ -284,12 +328,12 @@ internal static class CombatArenaLayout
                 tlRt.anchoredPosition = new Vector2(42f, -22f);
                 tlRt.sizeDelta = new Vector2(380f, 32f);
 
-                if (tmpType != null)
+                TMP_Text tmp = trayLabelTr.GetComponent<TMP_Text>();
+                if (tmp != null)
                 {
-                    Component tmp = trayLabelTr.GetComponent(tmpType);
-                    if (tmp != null) tmpType.GetProperty("text")?.SetValue(tmp, "KHAY XÚC XẮC CHIẾN THUẬT");
-                    tmpType.GetProperty("fontSize")?.SetValue(tmp, 18f);
-                    tmpType.GetProperty("color")?.SetValue(tmp, new Color(0.95f, 0.78f, 0.32f, 1f));
+                    tmp.text = "KHAY XÚC XẮC CHIẾN THUẬT";
+                    tmp.fontSize = 18f;
+                    tmp.color = new Color(0.95f, 0.78f, 0.32f, 1f);
                 }
             }
 
@@ -362,6 +406,11 @@ internal static class CombatArenaLayout
         }
     }
 
+    /// <summary>
+    /// Căn chỉnh các phần tử con bên trong một thẻ xúc xắc: ẩn Vignette cũ,
+    /// định vị tên mặt (<c>DiceName</c>) ở trên, icon (<c>DiceIcon</c>) ở giữa và giá trị (<c>DiceVal</c>) ở dưới.
+    /// </summary>
+    /// <param name="slotTr">Transform của thẻ xúc xắc.</param>
     private static void StyleDiceCardChildren(Transform slotTr)
     {
         if (slotTr == null) return;
@@ -370,6 +419,7 @@ internal static class CombatArenaLayout
         Transform vig = slotTr.Find("Vignette");
         if (vig != null) vig.gameObject.SetActive(false);
 
+        // Định vị nhãn tên mặt xúc xắc ở mép trên thẻ
         Transform nameTr = slotTr.Find("DiceName");
         if (nameTr != null)
         {
@@ -382,15 +432,16 @@ internal static class CombatArenaLayout
                 rt.anchoredPosition = new Vector2(0f, -8f);
                 rt.sizeDelta = new Vector2(-10f, 38f);
             }
-            if (tmpType != null)
+            TMP_Text tmp = nameTr.GetComponent<TMP_Text>();
+            if (tmp != null)
             {
-                Component tmp = nameTr.GetComponent(tmpType);
-                tmpType.GetProperty("fontSize")?.SetValue(tmp, 15.5f);
-                tmpType.GetProperty("alignment")?.SetValue(tmp, 514);
+                tmp.fontSize = 15.5f;
+                tmp.alignment = TextAlignmentOptions.Center;
                 EnsureOutline(nameTr.gameObject, new Color(0.04f, 0.05f, 0.08f, 0.95f), 1.2f);
             }
         }
 
+        // Định vị biểu tượng kỹ năng ở chính giữa thẻ và giữ nguyên tỷ lệ khung hình
         Transform iconTr = slotTr.Find("DiceIcon");
         if (iconTr != null)
         {
@@ -407,6 +458,7 @@ internal static class CombatArenaLayout
             if (iconImg != null) iconImg.preserveAspect = true;
         }
 
+        // Định vị chỉ số giá trị lớn ở mép dưới thẻ
         Transform valTr = slotTr.Find("DiceVal");
         if (valTr != null)
         {
@@ -419,16 +471,21 @@ internal static class CombatArenaLayout
                 rt.anchoredPosition = new Vector2(0f, 8f);
                 rt.sizeDelta = new Vector2(-10f, 44f);
             }
-            if (tmpType != null)
+            TMP_Text tmp = valTr.GetComponent<TMP_Text>();
+            if (tmp != null)
             {
-                Component tmp = valTr.GetComponent(tmpType);
-                tmpType.GetProperty("fontSize")?.SetValue(tmp, 28f);
-                tmpType.GetProperty("alignment")?.SetValue(tmp, 514);
+                tmp.fontSize = 28f;
+                tmp.alignment = TextAlignmentOptions.Center;
                 EnsureOutline(valTr.gameObject, new Color(0.04f, 0.05f, 0.08f, 0.95f), 1.5f);
             }
         }
     }
 
+    /// <summary>
+    /// Ẩn hộp tối Vignette và các vạch khung góc vuông cũ bao quanh khu vực nhân vật/quái vật
+    /// để nhân vật đứng hòa hợp tự nhiên trên nền sàn đấu.
+    /// </summary>
+    /// <param name="areaTransform">Transform khu vực đứng của nhân vật hoặc quái vật.</param>
     private static void CleanCharacterFrameBox(Transform areaTransform)
     {
         if (areaTransform == null) return;
@@ -441,6 +498,12 @@ internal static class CombatArenaLayout
         }
     }
 
+    /// <summary>
+    /// Tạo (nếu chưa có) bệ bóng đổ hình bầu dục và vòng sáng chỉ định mục tiêu ngay dưới chân nhân vật/quái vật.
+    /// </summary>
+    /// <param name="areaTransform">Transform khu vực đứng của thực thể.</param>
+    /// <param name="initialHighlightColor">Màu khởi tạo của vòng sáng mục tiêu (thường có alpha = 0 lúc ẩn).</param>
+    /// <param name="highlightRingImage">Trả ra thành phần <see cref="Image"/> của vòng sáng mục tiêu.</param>
     private static void CreateCharacterPedestalAndHighlight(
         Transform areaTransform,
         Color initialHighlightColor,
@@ -455,6 +518,7 @@ internal static class CombatArenaLayout
         {
             GameObject shadowGo = new GameObject("CharacterShadowPedestal");
             shadowGo.transform.SetParent(areaTransform, false);
+            // Đưa bóng xuống lớp dưới cùng để không che nhân vật
             shadowGo.transform.SetAsFirstSibling();
 
             RectTransform sRt = shadowGo.AddComponent<RectTransform>();
@@ -465,7 +529,7 @@ internal static class CombatArenaLayout
             sRt.sizeDelta = new Vector2(230f, 44f);
 
             Image sImg = shadowGo.AddComponent<Image>();
-            sImg.sprite = cachedSoftOvalSprite;
+            sImg.sprite = ProceduralUISprites.GetSoftOvalSprite();
             sImg.color = new Color(0f, 0f, 0f, 0.62f);
             sImg.raycastTarget = false;
         }
@@ -476,6 +540,7 @@ internal static class CombatArenaLayout
         {
             GameObject ringGo = new GameObject("TargetHighlightRing");
             ringGo.transform.SetParent(areaTransform, false);
+            // Đặt ngay phía trên bóng đổ nhưng vẫn dưới sprite nhân vật
             ringGo.transform.SetSiblingIndex(1);
 
             RectTransform rRt = ringGo.AddComponent<RectTransform>();
@@ -486,50 +551,38 @@ internal static class CombatArenaLayout
             rRt.sizeDelta = new Vector2(260f, 56f);
 
             highlightRingImage = ringGo.AddComponent<Image>();
-            highlightRingImage.sprite = cachedSoftOvalSprite;
+            highlightRingImage.sprite = ProceduralUISprites.GetSoftOvalSprite();
             highlightRingImage.color = initialHighlightColor;
             highlightRingImage.raycastTarget = false;
         }
         else
         {
+            // Tái sử dụng vòng sáng nếu đã tồn tại từ trước
             highlightRingImage = existingRing.GetComponent<Image>();
         }
     }
 
-    private static void EnsureSoftOvalSprite()
-    {
-        if (cachedSoftOvalSprite != null) return;
-        int w = 64, h = 64;
-        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++)
-            {
-                float nx = (x / (float)(w - 1)) * 2f - 1f;
-                float ny = (y / (float)(h - 1)) * 2f - 1f;
-                float d = Mathf.Sqrt(nx * nx + ny * ny);
-                float a = Mathf.Clamp01(1f - d);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
-            }
-        }
-        tex.Apply();
-        cachedSoftOvalSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
-    }
-
+    /// <summary>
+    /// Tìm đối tượng con theo tên dưới <paramref name="parent"/> và tắt kích hoạt (<c>SetActive(false)</c>) nếu tìm thấy.
+    /// </summary>
+    /// <param name="parent">Transform cha cần tìm kiếm.</param>
+    /// <param name="childName">Tên đối tượng con cần ẩn.</param>
     private static void DeactivateIfFound(Transform parent, string childName)
     {
         Transform t = parent.Find(childName);
         if (t != null) t.gameObject.SetActive(false);
     }
 
+    /// <summary>
+    /// Đảm bảo GameObject có thành phần <see cref="Outline"/> với màu sắc và độ dày viền đối xứng <c>(dist, -dist)</c>.
+    /// </summary>
+    /// <param name="go">GameObject cần gắn hoặc cập nhật viền.</param>
+    /// <param name="color">Màu viền.</param>
+    /// <param name="dist">Độ lệch viền theo trục X và -Y.</param>
+    /// <returns>Thành phần <see cref="Outline"/> đã được cấu hình.</returns>
     internal static Outline EnsureOutline(GameObject go, Color color, float dist)
     {
-        if (go == null) return null;
-        Outline outline = go.GetComponent<Outline>();
-        if (outline == null) outline = go.AddComponent<Outline>();
-        outline.effectColor = color;
-        outline.effectDistance = new Vector2(dist, -dist);
-        return outline;
+        return UIBuilder.EnsureOutline(go, color, new Vector2(dist, -dist));
     }
 
 }
