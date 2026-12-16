@@ -790,7 +790,7 @@ public partial class StageMapController
         newRunBtn.onClick.AddListener(() =>
         {
             if (GameManager.Instance != null) GameManager.Instance.StartNewRun();
-            else SceneManager.LoadScene(SceneNames.CombatScene);
+            else SceneManager.LoadScene(GameScenes.Combat);
         });
 
         // Nút đóng hộp thoại để tiếp tục tham quan Bản Đồ và Lò Rèn

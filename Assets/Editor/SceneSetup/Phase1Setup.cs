@@ -15,29 +15,29 @@ public class Phase1Setup
             AssetDatabase.RenameAsset(samplePath, "CombatScene");
         }
 
-        string menuPath = "Assets/Scenes/MainMenu.unity";
+        string menuPath = GameScenes.MainMenuPath;
         if (!System.IO.File.Exists(menuPath)) {
             EditorSceneManager.SaveScene(EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single), menuPath);
         }
 
-        string mapPath = "Assets/Scenes/StageMap.unity";
+        string mapPath = GameScenes.StageMapPath;
         if (!System.IO.File.Exists(mapPath)) {
             EditorSceneManager.SaveScene(EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single), mapPath);
         }
 
-        string forgePath = "Assets/Scenes/TheForge.unity";
+        string forgePath = GameScenes.ForgePath;
         if (!System.IO.File.Exists(forgePath)) {
             EditorSceneManager.SaveScene(EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single), forgePath);
         }
 
         List<EditorBuildSettingsScene> newScenes = new List<EditorBuildSettingsScene>();
-        newScenes.Add(new EditorBuildSettingsScene("Assets/Scenes/MainMenu.unity", true));
-        newScenes.Add(new EditorBuildSettingsScene("Assets/Scenes/CombatScene.unity", true));
-        newScenes.Add(new EditorBuildSettingsScene("Assets/Scenes/StageMap.unity", true));
-        newScenes.Add(new EditorBuildSettingsScene("Assets/Scenes/TheForge.unity", true));
+        newScenes.Add(new EditorBuildSettingsScene(GameScenes.MainMenuPath, true));
+        newScenes.Add(new EditorBuildSettingsScene(GameScenes.CombatPath, true));
+        newScenes.Add(new EditorBuildSettingsScene(GameScenes.StageMapPath, true));
+        newScenes.Add(new EditorBuildSettingsScene(GameScenes.ForgePath, true));
 
         EditorBuildSettings.scenes = newScenes.ToArray();
-        EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        EditorSceneManager.OpenScene(GameScenes.CombatPath);
         Debug.Log("PHASE 1 SETUP COMPLETE");
     }
 }

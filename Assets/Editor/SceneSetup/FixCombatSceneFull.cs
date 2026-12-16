@@ -19,7 +19,7 @@ public class FixCombatSceneFull
             return;
         }
 
-        UnityEngine.SceneManagement.Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        UnityEngine.SceneManagement.Scene scene = EditorSceneManager.OpenScene(GameScenes.CombatPath);
 
         // ─── 1. Fix EventSystem ───────────────────────────────────────────
         GameObject esObj = GameObject.Find("EventSystem");
@@ -70,7 +70,7 @@ public class FixCombatSceneFull
         EditorSceneManager.SaveScene(scene);
         Debug.Log("Combat Scene Fixed!");
 
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
     }
 
     static void FixCharacterArea(string areaName, string fallbackSpritePath)

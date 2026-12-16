@@ -8,7 +8,7 @@ public class FixMissingScripts
     [MenuItem("Tools/Fix GameManager & Missing Scripts")]
     public static void Fix()
     {
-        var s = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        var s = EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         GameObjectUtility.RemoveMonoBehavioursWithMissingScript(null);
         
         // Remove all objects named GameManager to avoid duplicates/broken ones

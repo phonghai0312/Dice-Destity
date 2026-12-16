@@ -255,11 +255,11 @@ public class AudioManager : MonoBehaviour
 
         // Mặc định dùng nhạc menu; phân loại theo Combat, TheForge hoặc StageMap
         string key = "bgm_menu";
-        if (sceneName.StartsWith(SceneNames.CombatScene, StringComparison.OrdinalIgnoreCase))
+        if (sceneName.StartsWith(GameScenes.Combat, StringComparison.OrdinalIgnoreCase))
             key = ResolveCombatBgmKey(sceneName);
-        else if (sceneName.Equals(SceneNames.TheForge, StringComparison.OrdinalIgnoreCase))
+        else if (sceneName.Equals(GameScenes.Forge, StringComparison.OrdinalIgnoreCase))
             key = "bgm_forge";
-        else if (sceneName.Equals(SceneNames.StageMap, StringComparison.OrdinalIgnoreCase))
+        else if (sceneName.Equals(GameScenes.StageMap, StringComparison.OrdinalIgnoreCase))
             key = "bgm_map";
 
         PlayBgmByKey(key);

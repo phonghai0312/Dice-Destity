@@ -281,7 +281,7 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.StartNewRun();
-            else SceneManager.LoadScene(SceneNames.CombatScene);
+            else SceneManager.LoadScene(GameScenes.Combat);
         });
 
         // 5. Nút Về Menu Chính
@@ -300,7 +300,7 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.LoadMainMenu();
-            else SceneManager.LoadScene(SceneNames.MainMenu);
+            else SceneManager.LoadScene(GameScenes.MainMenu);
         });
 
         // Mặc định ẩn hộp thoại Pause sau khi khởi tạo xong

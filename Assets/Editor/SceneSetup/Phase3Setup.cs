@@ -11,7 +11,7 @@ public class Phase3Setup
     [MenuItem("Tools/Setup Phase 3")]
     public static void DoSetup()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/TheForge.unity");
+        EditorSceneManager.OpenScene(GameScenes.ForgePath);
 
         GameObject canvasObj = GameObject.Find("Canvas");
         if (canvasObj == null)

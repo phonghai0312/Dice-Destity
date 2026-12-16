@@ -149,19 +149,7 @@ public partial class StageMapController : MonoBehaviour
     {
         if (gm != null)
         {
-            gm.EnsureDiceBagInitialized();
-
-#if UNITY_EDITOR
-            // Nếu người chơi mở trực tiếp scene StageMap trong Editor để test khi chưa đánh trận nào
-            if (gm.lastClearedStageIndex == 0 && gm.currentStageIndex <= 1 && !gm.isRunVictory)
-            {
-                gm.lastClearedStageIndex = 1;
-                gm.heroMapStageIndex = 1;
-                gm.currentStageIndex = 2;
-                gm.highestUnlockedStageIndex = 2;
-                gm.pendingForgeUpgrades = Mathf.Max(1, gm.pendingForgeUpgrades);
-            }
-#endif
+            gm.PrepareStageMap();
 
             // Kẹp toàn bộ chỉ số ải trong phạm vi hợp lệ [1, totalStages]
             int totalStages = gm.GetTotalStages();
@@ -415,12 +403,12 @@ public partial class StageMapController : MonoBehaviour
 
         if (GameManager.Instance != null)
         {
-            GameManager.Instance.heroMapStageIndex = heroMapStage;
+            GameManager.Instance.SetMapPosition(heroMapStage);
             GameManager.Instance.LoadForgeScene();
         }
         else
         {
-            SceneManager.LoadScene(SceneNames.TheForge);
+            SceneManager.LoadScene(GameScenes.Forge);
         }
     }
 
@@ -451,7 +439,7 @@ public partial class StageMapController : MonoBehaviour
         }
         else
         {
-            SceneManager.LoadScene(SceneNames.MainMenu);
+            SceneManager.LoadScene(GameScenes.MainMenu);
         }
     }
 
@@ -555,13 +543,11 @@ public partial class StageMapController : MonoBehaviour
         // Lưu chỉ số ải mục tiêu và vị trí Hiệp Sĩ rồi tải CombatScene
         if (GameManager.Instance != null)
         {
-            GameManager.Instance.currentStageIndex = currentTargetStage;
-            GameManager.Instance.heroMapStageIndex = heroMapStage;
-            GameManager.Instance.LoadCombatScene();
+            GameManager.Instance.EnterStage(currentTargetStage, heroMapStage);
         }
         else
         {
-            SceneManager.LoadScene(SceneNames.CombatScene);
+            SceneManager.LoadScene(GameScenes.Combat);
         }
     }
 
@@ -653,189 +639,4 @@ public partial class StageMapController : MonoBehaviour
         }
     }
 
-    // =========================================================================
-    // 6. UI HELPERS & KHỞI TẠO HỆ THỐNG CƠ BẢN
-    // =========================================================================
-
-    /// <summary>
-    /// Tạo một Panel dạng thẻ/viên thuốc (Pill Panel) có nền màu, viền Outline và tắt raycastTarget.
-    /// </summary>
-    /// <param name="parent">Transform cha chứa Panel.</param>
-    /// <param name="name">Tên GameObject của Panel.</param>
-    /// <param name="anchoredPos">Vị trí neo (anchoredPosition).</param>
-    /// <param name="size">Kích thước Panel (width, height).</param>
-    /// <param name="bgColor">Màu nền Panel.</param>
-    /// <param name="outlineColor">Màu viền Outline.</param>
-    /// <returns>GameObject Panel vừa tạo.</returns>
-    private GameObject CreatePillPanel(
-        Transform parent,
-        string name,
-        Vector2 anchoredPos,
-        Vector2 size,
-        Color bgColor,
-        Color outlineColor)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-
-        Image img = go.AddComponent<Image>();
-        img.color = bgColor;
-        img.raycastTarget = false;
-
-        Outline ol = go.AddComponent<Outline>();
-        ol.effectColor = outlineColor;
-        ol.effectDistance = new Vector2(1.5f, -1.5f);
-        return go;
-    }
-
-    /// <summary>
-    /// Tạo một nút bấm mang phong cách Dark Fantasy gồm nền Image, viền Outline dày 2px, Button và nhãn TextMeshProUGUI bên trong.
-    /// </summary>
-    /// <param name="parent">Transform cha chứa nút.</param>
-    /// <param name="name">Tên GameObject của nút.</param>
-    /// <param name="caption">Chuỗi chữ hiển thị trên nút.</param>
-    /// <param name="anchoredPos">Vị trí neo (anchoredPosition).</param>
-    /// <param name="size">Kích thước nút (width, height).</param>
-    /// <param name="bgColor">Màu nền nút.</param>
-    /// <param name="outlineColor">Màu viền Outline của nút.</param>
-    /// <param name="textColor">Màu chữ nhãn nút.</param>
-    /// <param name="fontSize">Cỡ chữ của nhãn.</param>
-    /// <returns>Component Button vừa tạo.</returns>
-    private Button CreateStyledButton(
-        Transform parent,
-        string name,
-        string caption,
-        Vector2 anchoredPos,
-        Vector2 size,
-        Color bgColor,
-        Color outlineColor,
-        Color textColor,
-        float fontSize)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        RectTransform rt = go.AddComponent<RectTransform>();
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-
-        Image img = go.AddComponent<Image>();
-        img.color = bgColor;
-
-        Outline ol = go.AddComponent<Outline>();
-        ol.effectColor = outlineColor;
-        ol.effectDistance = new Vector2(2f, -2f);
-
-        Button btn = go.AddComponent<Button>();
-        btn.targetGraphic = img;
-
-        CreateTMPChild(
-            go.transform,
-            "Label",
-            caption,
-            Vector2.zero,
-            size - new Vector2(12f, 6f),
-            fontSize,
-            textColor);
-
-        return btn;
-    }
-
-    /// <summary>
-    /// Tạo đối tượng văn bản TextMeshProUGUI con tại vị trí và kích thước cho trước.
-    /// </summary>
-    /// <param name="parent">Transform cha chứa văn bản.</param>
-    /// <param name="name">Tên GameObject của văn bản.</param>
-    /// <param name="text">Nội dung chuỗi hiển thị.</param>
-    /// <param name="anchoredPos">Vị trí neo (anchoredPosition).</param>
-    /// <param name="size">Kích thước khung chữ (width, height).</param>
-    /// <param name="fontSize">Cỡ chữ.</param>
-    /// <param name="color">Màu chữ.</param>
-    /// <param name="align">Cách căn lề văn bản (mặc định Center).</param>
-    /// <returns>Component TextMeshProUGUI vừa tạo.</returns>
-    private TextMeshProUGUI CreateTMPChild(
-        Transform parent,
-        string name,
-        string text,
-        Vector2 anchoredPos,
-        Vector2 size,
-        float fontSize,
-        Color color,
-        TextAlignmentOptions align = TextAlignmentOptions.Center)
-    {
-        TextMeshProUGUI tmp = UIBuilder.CreateTMP(parent, name, text, fontSize, color, align);
-        RectTransform rt = tmp.rectTransform;
-        rt.anchoredPosition = anchoredPos;
-        rt.sizeDelta = size;
-        return tmp;
-    }
-
-    /// <summary>
-    /// Cập nhật nhanh nội dung nhãn chữ con TextMeshProUGUI bên trong một Button.
-    /// </summary>
-    /// <param name="btn">Button cần đổi chữ.</param>
-    /// <param name="text">Nội dung chuỗi mới.</param>
-    private void UpdateButtonText(Button btn, string text)
-    {
-        if (btn == null) return;
-        TextMeshProUGUI tmp = btn.GetComponentInChildren<TextMeshProUGUI>();
-        SetTMPText(tmp, text);
-    }
-
-    /// <summary>
-    /// Gán an toàn chuỗi văn bản cho TextMeshProUGUI nếu tham chiếu khác null.
-    /// </summary>
-    /// <param name="tmpComp">Component TextMeshProUGUI đích.</param>
-    /// <param name="value">Chuỗi giá trị mới.</param>
-    private static void SetTMPText(TextMeshProUGUI tmpComp, string value)
-    {
-        if (tmpComp != null) tmpComp.text = value;
-    }
-
-    /// <summary>
-    /// Chuyển tiếp nhanh tới UIBuilder.FullFill để kéo giãn RectTransform phủ toàn bộ cha.
-    /// </summary>
-    /// <param name="rt">RectTransform cần kéo giãn toàn khung.</param>
-    private static void FullFill(RectTransform rt) => UIBuilder.FullFill(rt);
-
-    /// <summary>
-    /// Đảm bảo Scene StageMap luôn có Camera chính (kèm AudioListener) và EventSystem (ưu tiên InputSystem mới, dự phòng StandaloneInputModule)
-    /// để UI hoạt động đúng kể cả khi chạy độc lập Scene này.
-    /// </summary>
-    private static void EnsureCameraAndEventSystem()
-    {
-        // Tạo Main Camera trực giao nền tối nếu Scene chưa có Camera
-        if (FindAnyObjectByType<Camera>() == null)
-        {
-            GameObject camGo = new GameObject("Main Camera");
-            camGo.tag = "MainCamera";
-            Camera cam = camGo.AddComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.04f, 0.03f, 0.06f, 1f);
-            cam.orthographic = true;
-            cam.depth = -1;
-            camGo.AddComponent<AudioListener>();
-        }
-
-        // Tạo EventSystem nếu chưa tồn tại để tiếp nhận sự kiện click chuột/phím trên UI
-        EventSystem es = FindAnyObjectByType<EventSystem>();
-        if (es == null)
-        {
-            GameObject esGo = new GameObject("EventSystem");
-            es = esGo.AddComponent<EventSystem>();
-            // Ưu tiên nạp InputSystemUIInputModule bằng reflection nếu project dùng New Input System
-            System.Type inputSysModule = System.Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
-            if (inputSysModule != null)
-            {
-                Component mod = esGo.AddComponent(inputSysModule);
-                inputSysModule.GetMethod("AssignDefaultActions")?.Invoke(mod, null);
-            }
-            else
-            {
-                esGo.AddComponent<StandaloneInputModule>();
-            }
-        }
-    }
 }

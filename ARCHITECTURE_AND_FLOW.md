@@ -12,21 +12,26 @@ Assets/Scripts/
 ├── Run/           GameBootstrap, GameManager và tiến trình qua các scene
 ├── Combat/
 │   ├── Flow/      Máy trạng thái theo lượt, khởi tạo và kết thúc trận
-│   ├── Entities/  BattleEntity nối model với nhân vật trong scene
-│   ├── Model/     Chỉ số chiến đấu, snapshot và khay xúc xắc trong hiệp
+│   ├── Entities/  BattleEntity và BattleEntityModel quản lý nhân vật và chỉ số
 │   ├── Enemies/   Dữ liệu quái, chiêu dự báo và quy tắc chọn chiêu
-│   ├── History/   Lịch sử hành động phục vụ Undo
-│   ├── Actions/   Dùng xúc xắc và kỹ năng trong lượt người chơi
+│   ├── History/   Snapshot và lịch sử hành động phục vụ Undo
+│   ├── Actions/   Khay, luật từng mặt và thao tác trong lượt người chơi
 │   ├── Input/     Nhận thao tác kéo và thả
 │   ├── View/      Bố cục sàn đấu, HUD, bảng kết quả và phản hồi UI
 │   └── Effects/   Hoạt ảnh nhân vật, tia sét và rung camera
-├── Dice/          Model/ chứa dữ liệu và túi xúc xắc, Actions/ chứa chiến lược từng mặt, View/ hiển thị
+├── Dice/          Model/ chứa dữ liệu và túi xúc xắc, View/ hiển thị
 ├── Forge/         Điều phối xưởng rèn, Input/ kéo thả thẻ, View/ dựng thẻ và bố cục
 ├── StageMap/      Điều hướng bản đồ, Model/ chứa đường đi, View/ dựng giao diện bản đồ
 ├── Menus/         MainMenu/, Pause/ và Settings/
 ├── Audio/         Phát nhạc, tìm clip và tạo âm thanh dự phòng
 └── Debug/         GameJuiceTest dùng để thử hiệu ứng
 ```
+
+### Đường đọc sau refactor
+
+- **Vào ải:** StageMap chọn đích, gọi `GameManager.EnterStage`. [GameManager.Progression.cs](Assets/Scripts/Run/GameManager.Progression.cs) cập nhật tiến trình rồi dùng tên scene trong [GameScenes.cs](Assets/Scripts/Run/GameScenes.cs).
+- **Trong trận:** [SimpleCombatManager.Setup.cs](Assets/Scripts/Combat/Flow/SimpleCombatManager.Setup.cs) nối dữ liệu và UI. File chính điều khiển các pha. `EnemyIntentSelector.Select` chọn chiêu, [EnemyIntentExecutor.Execute](Assets/Scripts/Combat/Enemies/EnemyIntentExecutor.cs) áp dụng chiêu khi tới lượt quái.
+- **Trang bị tại Forge:** click và kéo thả cùng gọi `ForgeController.EquipPoolFace`, qua GameManager đến `DiceInventory.EquipFaceFromPoolToDie`. StageMap đọc tiến trình và vẽ lại bản đồ khi người chơi quay về.
 
 ---
 
@@ -38,7 +43,7 @@ Assets/Scripts/
 | **`SimpleCombatManager.cs`** | `public class SimpleCombatManager` | **Bộ não điều khiển trận đấu:** Vận hành máy trạng thái 5 pha (`RoundStart` ➔ `PlayerRoll` ➔ `PlayerAction` ➔ `EnemyExecution` ➔ `RoundEnd`). Quản lý lượt re-roll, kết nối sự kiện máu/giáp với UI, điều phối xúc xắc kéo thả và quái vật. |
 | **`BattleEntity.cs`** | `public class BattleEntity` | **Mô hình nhân vật chiến đấu:** Đại diện cho Hiệp sĩ hoặc Kẻ địch. Quản lý Máu tối đa, Máu hiện tại, Giáp vỡ (Shield), và các hiệu ứng trạng thái (`Poison`, `Stun`, `Weak`, `BonusAttack`). Phát ra các Observer Events (`OnHPChanged`, `OnShieldChanged`, `OnDamageTaken`, `OnStatusChanged`). |
 | **`DiceInstance.cs`, `DiceCatalog.cs`** | `DiceInstance`, `DiceCatalog` | **Cấu trúc thực thể xúc xắc:** Mỗi viên xúc xắc gồm đúng 6 mặt (`DiceFaceData[6]`). Cung cấp túi xúc xắc khởi đầu tiêu chuẩn gồm 3 viên (Tấn công, Phòng thủ, Cân bằng). |
-| **`Dice/Actions/`** | `interface IDiceAction`, `Strategy Classes` | **Triển khai kỹ năng (Strategy Pattern):** Mỗi hành động triển khai giao diện chung. Các file gom hành động theo tấn công, phòng thủ, trạng thái và năng lượng. |
+| **`Combat/Actions/Dice/`** | `interface IDiceAction`, `Strategy Classes` | **Triển khai kỹ năng (Strategy Pattern):** Mỗi hành động triển khai giao diện chung. Các file gom hành động theo tấn công, phòng thủ, trạng thái và năng lượng. |
 | **`DraggableDice.cs`** | `public class DraggableDice` | **Thao tác kéo thả xúc xắc:** Kế thừa `IBeginDragHandler`, `IDragHandler`, `IEndDragHandler`, `IPointerEnterHandler`. Cho phép kéo xúc xắc từ khay thả vào nhân vật, hoặc hover để xem Tooltip giải thích kỹ năng. |
 | **`DropTarget.cs`** | `public class DropTarget` | **Vùng nhận diện kéo thả:** Gắn trên khung hình Hiệp sĩ (`TargetType.Player`) và Kẻ địch (`TargetType.Enemy`). Khi thả xúc xắc vào, gọi ngược lại `SimpleCombatManager.TryUseDiceFromDrag()`. |
 | **`CommandManager.cs`** | `public class CommandManager` | **Cơ chế Hoàn tác (Undo):** Lưu ảnh chụp trạng thái (`EntityStateSnapshot`) trước mỗi hành động kéo thả. Khi bấm Undo, khôi phục lại trạng thái máu, giáp và trả lại xúc xắc về khay. |
@@ -54,7 +59,7 @@ Assets/Scripts/
 - Đảm bảo chỉ có duy nhất một thực thể `GameManager` sống xuyên suốt các lần nạp Scene (`DontDestroyOnLoad`).
 - Giúp bảo toàn túi xúc xắc đã rèn và lượng máu của người chơi khi di chuyển từ `CombatScene` sang `TheForge` rồi sang ải kế tiếp.
 
-### B. Strategy Pattern (`Dice/Actions/` và `IDiceAction`)
+### B. Strategy Pattern (`Combat/Actions/Dice/` và `IDiceAction`)
 - Thay vì dùng câu lệnh `switch (diceType)` dài dòng và dễ lỗi, mỗi mặt xúc xắc là một lớp độc lập thực thi interface `IDiceAction`:
   ```csharp
   public interface IDiceAction
@@ -137,7 +142,7 @@ flowchart TD
 ## 7. HƯỚNG DẪN MỞ RỘNG (DÀNH CHO LẬP TRÌNH VIÊN)
 
 ### A. Thêm một Mặt Xúc Xắc mới:
-1. Mở file [IDiceAction.cs](Assets/Scripts/Dice/Actions/IDiceAction.cs):
+1. Mở file [IDiceAction.cs](Assets/Scripts/Combat/Actions/Dice/IDiceAction.cs):
    - Tạo một class mới kế thừa `IDiceAction` (ví dụ: `BurnActionStrategy`).
    - Viết logic kiểm tra mục tiêu trong `CanExecute()` và xử lý sát thương/hiệu ứng trong `Execute()`.
    - Đăng ký class mới vào từ điển `DiceActionRegistry`.

@@ -14,7 +14,7 @@ public class WireCombatLogic
     {
         if (EditorApplication.isPlaying) { Debug.LogError("Stop Play mode first!"); return; }
 
-        var scene = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        var scene = EditorSceneManager.OpenScene(GameScenes.CombatPath);
 
         // ─── Find or create SimpleCombatManager ───────────────────────────────
         GameObject scmGo = GameObject.Find("SimpleCombatManager");

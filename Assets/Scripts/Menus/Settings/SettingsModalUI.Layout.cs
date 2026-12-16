@@ -275,7 +275,7 @@ public partial class SettingsModalUI
                     gameObject.SetActive(false);
                     GameManager gm = GameManager.ResolveInstance();
                     if (gm != null) gm.LoadStageMapScene();
-                    else SceneManager.LoadScene(SceneNames.StageMap);
+                    else SceneManager.LoadScene(GameScenes.StageMap);
                 });
 
                 Button codexBtn = CreateActionButton(

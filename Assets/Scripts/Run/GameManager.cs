@@ -7,7 +7,7 @@ using System.Collections.Generic; // Cung cấp kiểu danh sách động List<T
 /// Lưu giữ chỉ số Hiệp Sĩ, cấp độ kỹ năng chủ động, túi xúc xắc (DiceInventory),
 /// tiến trình qua các ải, danh sách quái vật từng ải và điều hướng chuyển scene.
 /// </summary>
-public class GameManager : MonoBehaviour
+public partial class GameManager : MonoBehaviour
 {
     /// <summary>
     /// Thực thể Singleton duy nhất của GameManager tồn tại xuyên suốt các scene.
@@ -313,64 +313,6 @@ public class GameManager : MonoBehaviour
     {
         ultimateSkillLevel = Mathf.Max(1, ultimateSkillLevel) + 1;
         Debug.Log($"[GameManager] Nâng cấp Kỹ năng Tối thượng lên Cấp {ultimateSkillLevel}: Gây {GetUltimateSkillDamage()} sát thương + {GetUltimateSkillBurnStacks()} Thiêu đốt!");
-    }
-
-    /// <summary>Chuyển sang scene chiến đấu (CombatScene).</summary>
-    public void LoadCombatScene()   => SceneManager.LoadScene(SceneNames.CombatScene);
-
-    /// <summary>Chuyển sang scene Bản Đồ Ải (StageMap).</summary>
-    public void LoadStageMapScene() => SceneManager.LoadScene(SceneNames.StageMap);
-
-    /// <summary>Chuyển sang scene Lò Rèn (TheForge).</summary>
-    public void LoadForgeScene()    => SceneManager.LoadScene(SceneNames.TheForge);
-
-    /// <summary>Quay về scene Màn Hình Chính (MainMenu).</summary>
-    public void LoadMainMenu()      => SceneManager.LoadScene(SceneNames.MainMenu);
-
-    /// <summary>
-    /// Callback dự phòng khi quái vật bị hạ gục mà không có SimpleCombatManager xử lý trực tiếp:
-    /// hoàn thành ải hiện tại và chuyển về Bản Đồ Ải.
-    /// </summary>
-    public void OnEnemyDefeated()
-    {
-        CompleteStage(currentStageIndex, playerCurrentHP, out _);
-        LoadStageMapScene();
-    }
-
-    /// <summary>
-    /// Ghi nhận hoàn thành một ải: cập nhật HP còn lại, tiến trình bản đồ, cộng lượt Lò Rèn,
-    /// kiểm tra điều kiện thắng cả lượt chơi và mở khóa thêm 1 ô mặt bị khóa trên toàn bộ xúc xắc.
-    /// </summary>
-    /// <param name="clearedStage">Chỉ số ải vừa đánh thắng.</param>
-    /// <param name="remainingHP">Lượng máu còn lại của Hiệp Sĩ sau trận đấu.</param>
-    /// <param name="firstUnlockedSlot">Trả ra chỉ số ô mặt đầu tiên vừa được mở khóa (-1 nếu không mở ô nào).</param>
-    /// <returns>Số lượng viên xúc xắc đã được mở khóa thêm 1 ô mặt.</returns>
-    public int CompleteStage(int clearedStage, int remainingHP, out int firstUnlockedSlot)
-    {
-        firstUnlockedSlot = -1;
-        // Chống xử lý trùng lặp nếu ải này đã được ghi nhận hoàn thành trước đó
-        if (clearedStage <= lastClearedStageIndex) return 0;
-
-        int totalStages = GetTotalStages();
-        // Lưu lại máu hiện tại, mốc ải đã qua và cộng lượt nâng cấp Lò Rèn
-        playerCurrentHP = remainingHP;
-        lastClearedStageIndex = clearedStage;
-        heroMapStageIndex = clearedStage;
-        pendingForgeUpgrades = Mathf.Max(1, pendingForgeUpgrades + 1);
-        cachedForgeRewards.Clear();
-
-        // Kiểm tra xem đây có phải ải cuối cùng của lượt chơi hay không
-        isRunVictory = clearedStage >= totalStages;
-        if (isRunVictory)
-        {
-            highestUnlockedStageIndex = totalStages;
-            return 0;
-        }
-
-        // Chưa phải ải cuối: mở khóa ải tiếp theo và mở thêm 1 ô mặt trên tất cả xúc xắc
-        currentStageIndex = clearedStage + 1;
-        highestUnlockedStageIndex = Mathf.Max(highestUnlockedStageIndex, currentStageIndex);
-        return UnlockOneSlotOnAllDice(out firstUnlockedSlot);
     }
 
     /// <summary>Đảm bảo túi xúc xắc và kho mặt đã được khởi tạo hợp lệ trong DiceInventory.</summary>

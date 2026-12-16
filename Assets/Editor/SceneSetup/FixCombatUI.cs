@@ -13,7 +13,7 @@ public class FixCombatUI
             return;
         }
 
-        UnityEngine.SceneManagement.Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        UnityEngine.SceneManagement.Scene scene = EditorSceneManager.OpenScene(GameScenes.CombatPath);
 
         // Hide the white placeholder background of Player and Enemy areas
         GameObject pArea = GameObject.Find("PlayerArea");
@@ -47,6 +47,6 @@ public class FixCombatUI
         EditorSceneManager.SaveScene(scene);
         Debug.Log("Combat UI Cleaned!");
         
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
     }
 }

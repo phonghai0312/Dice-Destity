@@ -20,7 +20,7 @@ public class RebuildStageMapScene
             return;
         }
 
-        string scenePath = "Assets/Scenes/StageMap.unity";
+        string scenePath = GameScenes.StageMapPath;
         Scene scene = System.IO.File.Exists(scenePath)
             ? EditorSceneManager.OpenScene(scenePath)
             : EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

@@ -10,7 +10,7 @@ public class Phase2Setup
     [MenuItem("Tools/Setup Phase 2")]
     public static void DoSetup()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
 
         GameObject canvasObj = GameObject.Find("Canvas");
         if (canvasObj == null)

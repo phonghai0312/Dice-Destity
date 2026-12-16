@@ -60,7 +60,7 @@ public class MasterRebuild
         BuildCombat();
         BuildForge();
 
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         Debug.Log("=== MASTER REBUILD COMPLETE ===");
     }
 
@@ -299,7 +299,7 @@ public class MasterRebuild
 
     static void BuildMainMenu()
     {
-        UnityEngine.SceneManagement.Scene s = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        UnityEngine.SceneManagement.Scene s = EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         GameObject cv = GetOrCreateCanvas("Canvas");
         EnsureCamera(); FixEventSystem();
 
@@ -401,7 +401,7 @@ public class MasterRebuild
 
     static void BuildCombat()
     {
-        UnityEngine.SceneManagement.Scene s = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        UnityEngine.SceneManagement.Scene s = EditorSceneManager.OpenScene(GameScenes.CombatPath);
         GameObject cv = GetOrCreateCanvas("MainCanvas");
         EnsureCamera(); FixEventSystem();
 
@@ -611,7 +611,7 @@ public class MasterRebuild
 
     static void BuildForge()
     {
-        UnityEngine.SceneManagement.Scene s = EditorSceneManager.OpenScene("Assets/Scenes/TheForge.unity");
+        UnityEngine.SceneManagement.Scene s = EditorSceneManager.OpenScene(GameScenes.ForgePath);
         GameObject cv = GetOrCreateCanvas("Canvas");
         EnsureCamera(); FixEventSystem();
 

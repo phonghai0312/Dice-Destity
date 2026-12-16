@@ -252,7 +252,7 @@ public class CombatResultModalUI : MonoBehaviour
             primaryActionBtn.onClick.AddListener(() =>
             {
                 if (gm != null) gm.StartNewRun();
-                else SceneManager.LoadScene(SceneNames.CombatScene);
+                else SceneManager.LoadScene(GameScenes.Combat);
             });
 
             // Nút phải: Quay về Menu chính
@@ -262,7 +262,7 @@ public class CombatResultModalUI : MonoBehaviour
             secondaryActionBtn.onClick.AddListener(() =>
             {
                 if (gm != null) gm.LoadMainMenu();
-                else SceneManager.LoadScene(SceneNames.MainMenu);
+                else SceneManager.LoadScene(GameScenes.MainMenu);
             });
         }
         else
@@ -312,7 +312,7 @@ public class CombatResultModalUI : MonoBehaviour
                 FinalizeRewardSelection();
                 GameManager activeGm = GameManager.ResolveInstance();
                 if (activeGm != null) activeGm.LoadStageMapScene();
-                else SceneManager.LoadScene(SceneNames.StageMap);
+                else SceneManager.LoadScene(GameScenes.StageMap);
             });
 
             secondaryActionBtn.onClick.RemoveAllListeners();
@@ -321,7 +321,7 @@ public class CombatResultModalUI : MonoBehaviour
                 FinalizeRewardSelection();
                 GameManager activeGm = GameManager.ResolveInstance();
                 if (activeGm != null) activeGm.LoadForgeScene();
-                else SceneManager.LoadScene(SceneNames.TheForge);
+                else SceneManager.LoadScene(GameScenes.Forge);
             });
 
             // Tự động chọn sẵn Thẻ đầu tiên (card 0) để người chơi có thể bấm Tiếp Tục ngay,
@@ -619,7 +619,7 @@ public class CombatResultModalUI : MonoBehaviour
         {
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.StartNewRun();
-            else SceneManager.LoadScene(SceneNames.CombatScene);
+            else SceneManager.LoadScene(GameScenes.Combat);
         });
 
         // Nút phải: Quay về Menu chính
@@ -630,7 +630,7 @@ public class CombatResultModalUI : MonoBehaviour
         {
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.LoadMainMenu();
-            else SceneManager.LoadScene(SceneNames.MainMenu);
+            else SceneManager.LoadScene(GameScenes.MainMenu);
         });
 
         SetActionButtonsHighlighted(true);
