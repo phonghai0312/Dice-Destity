@@ -248,7 +248,7 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.StartNewRun();
-            else SceneManager.LoadScene("CombatScene");
+            else SceneManager.LoadScene(GameScenes.Combat);
         });
 
         // 5. Về Menu Chính
@@ -267,7 +267,7 @@ public class PauseMenuUI : MonoBehaviour
             pauseModalObject.SetActive(false);
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.LoadMainMenu();
-            else SceneManager.LoadScene("MainMenu");
+            else SceneManager.LoadScene(GameScenes.MainMenu);
         });
 
         pauseModalObject.SetActive(false);

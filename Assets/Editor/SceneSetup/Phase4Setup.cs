@@ -15,7 +15,7 @@ public class Phase4Setup
         }
 
         // 1. Setup CombatScene
-        Scene combatScene = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        Scene combatScene = EditorSceneManager.OpenScene(GameScenes.CombatPath);
         GameObject combatManager = GameObject.Find("CombatManager");
         if (combatManager == null) combatManager = new GameObject("CombatManager");
         
@@ -42,7 +42,7 @@ public class Phase4Setup
         EditorSceneManager.SaveScene(combatScene);
 
         // 2. Setup MainMenu (inject EnemyData into GameManager)
-        Scene menuScene = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        Scene menuScene = EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         GameObject gmObj = GameObject.Find("GameManager");
         if (gmObj != null)
         {

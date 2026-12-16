@@ -34,7 +34,7 @@ public class RebuildAllScenes
         RebuildCombat();
         RebuildForge();
 
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         Debug.Log("=== All scenes rebuilt from design! ===");
     }
 
@@ -268,7 +268,7 @@ public class RebuildAllScenes
 
     static void RebuildMainMenu()
     {
-        Scene s = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        Scene s = EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         GameObject cv = Canvas(s.name, "Canvas");
         EnsureCamera();
         FixES();
@@ -364,7 +364,7 @@ public class RebuildAllScenes
 
     static void RebuildCombat()
     {
-        Scene s = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        Scene s = EditorSceneManager.OpenScene(GameScenes.CombatPath);
         GameObject cv = Canvas(s.name, "MainCanvas");
         EnsureCamera();
         FixES();
@@ -509,7 +509,7 @@ public class RebuildAllScenes
 
     static void RebuildForge()
     {
-        Scene s = EditorSceneManager.OpenScene("Assets/Scenes/TheForge.unity");
+        Scene s = EditorSceneManager.OpenScene(GameScenes.ForgePath);
         GameObject cv = Canvas(s.name, "Canvas");
         EnsureCamera();
         FixES();

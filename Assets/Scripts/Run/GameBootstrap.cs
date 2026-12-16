@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class GameBootstrap : MonoBehaviour
 {
+    /// <summary>Trước khi scene đầu tiên tải, bảo đảm game có GameManager và hệ thống âm thanh.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void OnGameStart()
     {

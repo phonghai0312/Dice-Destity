@@ -142,11 +142,11 @@ public class AudioManager : MonoBehaviour
         if (string.IsNullOrEmpty(sceneName)) return;
 
         string key = "bgm_menu";
-        if (sceneName.StartsWith("CombatScene", StringComparison.OrdinalIgnoreCase))
+        if (sceneName.StartsWith(GameScenes.Combat, StringComparison.OrdinalIgnoreCase))
             key = ResolveCombatBgmKey(sceneName);
-        else if (sceneName.Equals("TheForge", StringComparison.OrdinalIgnoreCase))
+        else if (sceneName.Equals(GameScenes.Forge, StringComparison.OrdinalIgnoreCase))
             key = "bgm_forge";
-        else if (sceneName.Equals("StageMap", StringComparison.OrdinalIgnoreCase))
+        else if (sceneName.Equals(GameScenes.StageMap, StringComparison.OrdinalIgnoreCase))
             key = "bgm_map";
 
         PlayBgmByKey(key);

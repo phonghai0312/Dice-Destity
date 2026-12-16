@@ -8,6 +8,7 @@ public class CombatController : MonoBehaviour
     public BattleEntity enemyEntity;
     public BattleEntity playerEntity;
 
+    /// <summary>Chỉ tự khởi tạo trận khi scene chưa có SimpleCombatManager điều phối.</summary>
     private void Start()
     {
         // Nếu SimpleCombatManager đang điều phối CombatScene thì để SimpleCombatManager quản lý khởi tạo
@@ -19,6 +20,7 @@ public class CombatController : MonoBehaviour
         InitializeCombat();
     }
 
+    /// <summary>Nạp nhạc, quái và nhân vật theo ải cho scene dùng bộ điều khiển dự phòng.</summary>
     public void InitializeCombat()
     {
         if (GameManager.Instance == null) return;

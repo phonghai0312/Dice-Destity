@@ -90,7 +90,7 @@ public partial class ForgeController
         {
             GameManager gm = GameManager.ResolveInstance();
             if (gm != null) gm.LoadStageMapScene();
-            else SceneManager.LoadScene("StageMap");
+            else SceneManager.LoadScene(GameScenes.StageMap);
         });
 
         TextMeshProUGUI bLabel = CreateTMP(backBtnGo.transform, "Label", Vector2.zero, new Vector2(210f, 40f), 15f, new Color(1f, 0.88f, 0.45f, 1f));

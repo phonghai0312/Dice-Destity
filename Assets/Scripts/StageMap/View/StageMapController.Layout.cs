@@ -720,7 +720,7 @@ public partial class StageMapController
         newRunBtn.onClick.AddListener(() =>
         {
             if (GameManager.Instance != null) GameManager.Instance.StartNewRun();
-            else SceneManager.LoadScene("CombatScene");
+            else SceneManager.LoadScene(GameScenes.Combat);
         });
 
         Button closeModalBtn = CreateStyledButton(

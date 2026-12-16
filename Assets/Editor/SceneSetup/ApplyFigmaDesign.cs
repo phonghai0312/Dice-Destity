@@ -38,7 +38,7 @@ public class ApplyFigmaDesign
         }
 
         // 1. MAIN MENU
-        Scene menuScene = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        Scene menuScene = EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
         StyleButton(GameObject.Find("StartRunButton"), colPrimary, colPrimaryFg);
         StyleButton(GameObject.Find("SettingsButton"), colCard, colAccentFg);
         StyleButton(GameObject.Find("QuitButton"), colCard, colAccentFg);
@@ -46,7 +46,7 @@ public class ApplyFigmaDesign
         EditorSceneManager.SaveScene(menuScene);
 
         // 2. COMBAT SCENE
-        Scene combatScene = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        Scene combatScene = EditorSceneManager.OpenScene(GameScenes.CombatPath);
         GameObject pArea = GameObject.Find("PlayerArea");
         if (pArea) {
             Image img = pArea.GetComponent<Image>();
@@ -74,12 +74,12 @@ public class ApplyFigmaDesign
         EditorSceneManager.SaveScene(combatScene);
 
         // 3. THE FORGE
-        Scene forgeScene = EditorSceneManager.OpenScene("Assets/Scenes/TheForge.unity");
+        Scene forgeScene = EditorSceneManager.OpenScene(GameScenes.ForgePath);
         StyleButton(GameObject.Find("NextStageButton"), colPrimary, colPrimaryFg);
         EditorSceneManager.MarkSceneDirty(forgeScene);
         EditorSceneManager.SaveScene(forgeScene);
 
         Debug.Log("Figma Colors Applied to all scenes!");
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
     }
 }

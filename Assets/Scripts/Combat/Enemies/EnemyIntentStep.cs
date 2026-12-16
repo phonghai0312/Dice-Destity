@@ -21,6 +21,7 @@ public struct EnemyIntentStep
     public int primaryValue;
     public int secondaryValue;
 
+    /// <summary>Tạo một chiêu dự báo gồm tên, loại hành động và hai giá trị cho tác dụng chính và phụ.</summary>
     public EnemyIntentStep(string title, EnemyIntentType type, int primary, int secondary = 0)
     {
         intentTitle = title;

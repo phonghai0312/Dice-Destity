@@ -8,7 +8,7 @@ public class FixEventSystem
     [MenuItem("Tools/Fix UI Input")]
     public static void FixInput()
     {
-        string[] scenes = { "Assets/Scenes/MainMenu.unity", "Assets/Scenes/CombatScene.unity", "Assets/Scenes/TheForge.unity" };
+        string[] scenes = { GameScenes.MainMenuPath, GameScenes.CombatPath, GameScenes.ForgePath };
 
         foreach (string path in scenes)
         {
@@ -39,6 +39,6 @@ public class FixEventSystem
         }
 
         Debug.Log("UI Input Fixed for all scenes!");
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
     }
 }

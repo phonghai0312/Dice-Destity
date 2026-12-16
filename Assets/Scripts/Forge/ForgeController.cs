@@ -35,7 +35,7 @@ public partial class ForgeController : MonoBehaviour
     {
         GameManager gm = GameManager.ResolveInstance();
         if (gm != null) gm.LoadStageMapScene();
-        else SceneManager.LoadScene("StageMap");
+        else SceneManager.LoadScene(GameScenes.StageMap);
     }
 
     [Header("Sprite Icons (Assets/Art)")]
@@ -208,6 +208,20 @@ public partial class ForgeController : MonoBehaviour
         }
     }
 
+    private void EquipPoolFace(GameManager gm, int poolIndex, int dieIndex, int slotIndex,
+        string faceLabel, ForgeDraggableCard draggedCard = null)
+    {
+        if (!gm.EquipFaceFromPoolToDie(poolIndex, dieIndex, slotIndex, out string error))
+        {
+            ShowToast($"[KHÔNG THỂ GÁN] {error}");
+            return;
+        }
+
+        if (draggedCard != null) draggedCard.dropSuccessful = true;
+        ShowToast($"[GÁN THÀNH CÔNG] Đã gán {faceLabel} vào Ô #{slotIndex + 1}! Mặt trong Pool vẫn được giữ nguyên.");
+        RefreshRightDiceUI();
+    }
+
     public void OnDieSlotClicked(int dieIdx, int slotIdx)
     {
         GameManager gm = GameManager.ResolveInstance();
@@ -217,17 +231,8 @@ public partial class ForgeController : MonoBehaviour
         if (selectedPoolIndexA >= 0 && selectedPoolIndexA < gm.playerFacePool.Count)
         {
             DiceFaceData faceToEquip = gm.playerFacePool[selectedPoolIndexA];
-            bool success = gm.EquipFaceFromPoolToDie(selectedPoolIndexA, dieIdx, slotIdx, out string errorMessage);
-
-            if (success)
-            {
-                ShowToast($"[GÁN THÀNH CÔNG] Đã gán <b>{faceToEquip.faceName} Cấp {faceToEquip.level}</b> vào Ô #{slotIdx + 1}! Mặt trong Pool vẫn được giữ nguyên.");
-                RefreshRightDiceUI();
-            }
-            else
-            {
-                ShowToast($"[KHÔNG THỂ GÁN] {errorMessage}");
-            }
+            EquipPoolFace(gm, selectedPoolIndexA, dieIdx, slotIdx,
+                $"<b>{faceToEquip.faceName} Cấp {faceToEquip.level}</b>");
             return;
         }
 
@@ -319,17 +324,7 @@ public partial class ForgeController : MonoBehaviour
         // Kéo thẻ trong Pool thả vào Ô Xúc Xắc
         if (source.location == ForgeDraggableCard.CardLocation.Pool && target.location == ForgeDraggableCard.CardLocation.DieSlot)
         {
-            bool success = gm.EquipFaceFromPoolToDie(source.poolIndex, target.dieIndex, target.slotIndex, out string errorMsg);
-            if (success)
-            {
-                source.dropSuccessful = true;
-                ShowToast($"[GÁN THÀNH CÔNG] Đã gán mặt vào Ô #{target.slotIndex + 1}! Mặt trong Pool vẫn được giữ nguyên.");
-                RefreshRightDiceUI();
-            }
-            else
-            {
-                ShowToast($"[KHÔNG THỂ GÁN] {errorMsg}");
-            }
+            EquipPoolFace(gm, source.poolIndex, target.dieIndex, target.slotIndex, "mặt", source);
             return;
         }
 

@@ -42,12 +42,15 @@ public class EnemyData : ScriptableObject
     public const int MinPoisonStacksForDetonate = EnemyIntentSelector.MinPoisonStacksForDetonate;
     public const int MinConsecutivePoisonTurnsForDetonate = EnemyIntentSelector.MinConsecutivePoisonTurnsForDetonate;
 
+    /// <summary>Chọn chiêu để báo trước cho hiệp đã cho, dựa trên dữ liệu của quái và trạng thái người chơi.</summary>
     public EnemyIntentStep GetIntentForTurn(int turnNumber, int stageIndex, BattleEntity enemy = null, BattleEntity player = null)
         => EnemyIntentSelector.Select(turnNumber, stageIndex, this, player);
 
+    /// <summary>Kiểm tra ải, tầng độc và số lượt nhiễm độc liên tiếp trước khi thử xác suất nổ độc.</summary>
     public static bool TryRollPoisonDetonationIntent(int stageIndex, string enemyNameHint, BattleEntity player, out EnemyIntentStep detonateIntent)
         => EnemyIntentSelector.TryRollPoisonDetonationIntent(stageIndex, enemyNameHint, player, out detonateIntent);
 
+    /// <summary>Trả về thứ tự các chiêu mặc định khi quái không có chu kỳ riêng.</summary>
     public static EnemyIntentStep[] GetDefaultCycleForStage(int stageIndex, string nameHint = "")
         => EnemyIntentSelector.GetDefaultCycleForStage(stageIndex, nameHint);
 }

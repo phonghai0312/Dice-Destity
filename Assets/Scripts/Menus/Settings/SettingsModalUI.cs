@@ -155,13 +155,13 @@ public partial class SettingsModalUI : MonoBehaviour
         string sceneName = SceneManager.GetActiveScene().name;
         if (!string.IsNullOrEmpty(sceneName))
         {
-            if (sceneName.StartsWith("CombatScene", StringComparison.OrdinalIgnoreCase))
+            if (sceneName.StartsWith(GameScenes.Combat, StringComparison.OrdinalIgnoreCase))
                 return SettingsContext.Combat;
-            if (sceneName.Equals("StageMap", StringComparison.OrdinalIgnoreCase))
+            if (sceneName.Equals(GameScenes.StageMap, StringComparison.OrdinalIgnoreCase))
                 return SettingsContext.StageMap;
-            if (sceneName.Equals("TheForge", StringComparison.OrdinalIgnoreCase))
+            if (sceneName.Equals(GameScenes.Forge, StringComparison.OrdinalIgnoreCase))
                 return SettingsContext.Forge;
-            if (sceneName.Equals("MainMenu", StringComparison.OrdinalIgnoreCase))
+            if (sceneName.Equals(GameScenes.MainMenu, StringComparison.OrdinalIgnoreCase))
                 return SettingsContext.MainMenu;
         }
         return fallbackShowCodex ? SettingsContext.MainMenu : SettingsContext.Combat;
@@ -240,7 +240,7 @@ public partial class SettingsModalUI : MonoBehaviour
         gameObject.SetActive(false);
         GameManager gm = GameManager.ResolveInstance();
         if (gm != null) gm.StartNewRun();
-        else SceneManager.LoadScene("CombatScene");
+        else SceneManager.LoadScene(GameScenes.Combat);
     }
 
     private void ReturnToMainMenuFromSettings()
@@ -249,7 +249,7 @@ public partial class SettingsModalUI : MonoBehaviour
         gameObject.SetActive(false);
         GameManager gm = GameManager.ResolveInstance();
         if (gm != null) gm.LoadMainMenu();
-        else SceneManager.LoadScene("MainMenu");
+        else SceneManager.LoadScene(GameScenes.MainMenu);
     }
 
     private void SyncFromAudioManager()

@@ -13,7 +13,7 @@ public class FixCombatScene
             return;
         }
 
-        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/CombatScene.unity");
+        Scene scene = EditorSceneManager.OpenScene(GameScenes.CombatPath);
 
         // Bật CombatPanel
         GameObject combatPanel = GameObject.Find("CombatPanel");
@@ -50,6 +50,6 @@ public class FixCombatScene
         Debug.Log("Đã dọn dẹp CombatScene thành công! Giờ nó chỉ chứa UI của Combat.");
         
         // Trở về MainMenu
-        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        EditorSceneManager.OpenScene(GameScenes.MainMenuPath);
     }
 }

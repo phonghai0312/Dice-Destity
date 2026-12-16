@@ -46,6 +46,7 @@ public sealed class BattleEntityModel
     public int BonusAttack => bonusAttack;
     public bool RetainHalfShieldNextTurn => retainHalfShieldNextTurn;
 
+    /// <summary>Chuẩn bị nhân vật cho trận mới: đặt máu, giáp và xóa các trạng thái từ trận trước.</summary>
     public void Initialize(int hp, int maximum, int shield)
     {
         ClearAllStatuses();
@@ -57,14 +58,17 @@ public sealed class BattleEntityModel
         currentShield = shield;
     }
 
+    /// <summary>Đặt lại máu hiện tại và giới hạn nó trong khoảng từ 0 đến máu tối đa.</summary>
     public void SetHP(int hp, int maximum)
     {
         maxHP = Mathf.Max(1, maximum);
         currentHP = Mathf.Clamp(hp, 0, maxHP);
     }
 
+    /// <summary>Báo HP hiện tại và HP tối đa cho các thành phần đang theo dõi máu.</summary>
     public void NotifyHP() => OnHPChanged?.Invoke(currentHP, maxHP);
 
+    /// <summary>Phát lại các chỉ số để HUD cập nhật đồng bộ, chẳng hạn ngay sau khi Undo.</summary>
     public void NotifyAllStats()
     {
         OnHPChanged?.Invoke(currentHP, maxHP);
@@ -156,6 +160,7 @@ public sealed class BattleEntityModel
         return totalRaw;
     }
 
+    /// <summary>Trừ giáp trước và trả về phần sát thương còn lọt qua giáp.</summary>
     public int AbsorbWithShield(int damage)
     {
         if (currentShield <= 0) return damage;
@@ -165,6 +170,7 @@ public sealed class BattleEntityModel
         return damage - absorbed;
     }
 
+    /// <summary>Trừ HP và phát sự kiện để bên theo dõi biết nhân vật vừa nhận sát thương.</summary>
     public void ApplyDirectDamage(int damage)
     {
         currentHP = Mathf.Max(0, currentHP - damage);
@@ -172,6 +178,7 @@ public sealed class BattleEntityModel
         NotifyHP();
     }
 
+    /// <summary>Hồi máu trong giới hạn tối đa; khi đang cháy, lượng hồi bị giảm. Trả về số HP thực sự hồi được.</summary>
     public int Heal(int amount)
     {
         if (amount <= 0 || currentHP <= 0) return 0;
@@ -231,6 +238,7 @@ public sealed class BattleEntityModel
 
     // ─── Quản lý Hiệu ứng Trạng thái (Status Effects - GDD 3.1, 3.2, 3.4) ──────
 
+    /// <summary>Cộng tầng độc để xử lý sát thương cuối hiệp và xét điều kiện nổ độc.</summary>
     public void AddPoison(int stacks)
     {
         if (stacks <= 0) return;
@@ -238,6 +246,7 @@ public sealed class BattleEntityModel
         OnStatusChanged?.Invoke();
     }
 
+    /// <summary>Cộng tầng thiêu đốt, ảnh hưởng tới hồi máu và sát thương cuối hiệp.</summary>
     public void AddBurn(int stacks)
     {
         if (stacks <= 0) return;
@@ -245,6 +254,7 @@ public sealed class BattleEntityModel
         OnStatusChanged?.Invoke();
     }
 
+    /// <summary>Cộng tầng choáng để nhân vật có thể bị mất lượt khi tới pha hành động.</summary>
     public void AddStun(int stacks = 1)
     {
         if (stacks <= 0) return;
@@ -252,6 +262,7 @@ public sealed class BattleEntityModel
         OnStatusChanged?.Invoke();
     }
 
+    /// <summary>Cộng tầng Suy yếu, làm giảm sát thương đầu ra của nhân vật.</summary>
     public void AddWeak(int stacks)
     {
         if (stacks <= 0) return;
@@ -259,6 +270,7 @@ public sealed class BattleEntityModel
         OnStatusChanged?.Invoke();
     }
 
+    /// <summary>Điều chỉnh phần công cộng thêm cho đòn đánh sau.</summary>
     public void AddBonusAttack(int amount)
     {
         if (amount == 0) return;
@@ -291,6 +303,7 @@ public sealed class BattleEntityModel
         return prev;
     }
 
+    /// <summary>Xóa các hiệu ứng trạng thái và công cộng thêm khi đặt lại nhân vật.</summary>
     public void ClearAllStatuses()
     {
         poisonStacks = 0;
@@ -358,6 +371,7 @@ public sealed class BattleEntityModel
         return totalDotDamage;
     }
 
+    /// <summary>Chụp các chỉ số trước hành động để Undo có thể trả nhân vật về đúng trạng thái này.</summary>
     public EntityStateSnapshot CaptureSnapshot()
     {
         return new EntityStateSnapshot
@@ -378,6 +392,7 @@ public sealed class BattleEntityModel
         };
     }
 
+    /// <summary>Khôi phục các chỉ số từ bản chụp đã lưu trước hành động.</summary>
     public void RestoreSnapshot(EntityStateSnapshot snapshot)
     {
         this.maxHP = snapshot.maxHP;

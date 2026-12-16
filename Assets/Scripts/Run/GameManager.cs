@@ -1,11 +1,11 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 
-public class GameManager : MonoBehaviour
+public partial class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
+    /// <summary>Lấy GameManager dùng chung hoặc tạo mới khi scene chưa có bộ quản lý tiến trình.</summary>
     public static GameManager ResolveInstance()
     {
         if (Instance != null)
@@ -91,6 +91,7 @@ public class GameManager : MonoBehaviour
 
     private readonly List<DiceFaceData> cachedForgeRewards = new List<DiceFaceData>();
 
+    /// <summary>Giữ một GameManager xuyên các scene và tiếp nhận cấu hình quái khi gặp bản sao trong scene mới.</summary>
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -112,6 +113,7 @@ public class GameManager : MonoBehaviour
         EnsureDiceBagInitialized();
     }
 
+    /// <summary>Kiểm tra danh sách quái đã được gán đầy đủ cho các ải.</summary>
     private bool HasStageConfiguration()
     {
         if (stageEnemies == null || stageEnemies.Length == 0)
@@ -130,6 +132,7 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>Khi bấm chơi mới, đặt lại tiến trình, máu, kỹ năng và bộ xúc xắc trước khi mở trận đầu.</summary>
     public void StartNewRun()
     {
         if (stageEnemies == null || stageEnemies.Length == 0)
@@ -168,11 +171,13 @@ public class GameManager : MonoBehaviour
         LoadCombatScene();
     }
 
+    /// <summary>Đếm số ải theo danh sách quái; dùng ba ải mặc định khi thiếu cấu hình.</summary>
     public int GetTotalStages()
     {
         return (stageEnemies != null && stageEnemies.Length > 0) ? stageEnemies.Length : 3;
     }
 
+    /// <summary>Gieo danh sách thưởng khi cần và dùng lại kết quả đã lưu cho cùng số lượng thẻ.</summary>
     public List<DiceFaceData> GetOrRollForgeRewards(int count)
     {
         if (cachedForgeRewards.Count != count)
@@ -187,6 +192,7 @@ public class GameManager : MonoBehaviour
         return new List<DiceFaceData>(cachedForgeRewards);
     }
 
+    /// <summary>Tiêu một lượt nâng cấp nếu còn và xóa danh sách thưởng đã lưu.</summary>
     public void ConsumeForgeUpgrade()
     {
         if (pendingForgeUpgrades > 0)
@@ -196,94 +202,75 @@ public class GameManager : MonoBehaviour
         cachedForgeRewards.Clear();
     }
 
+    /// <summary>Tính sát thương kỹ năng thường ở cấp hiện tại.</summary>
     public int GetNormalSkillDamage()
     {
         return normalSkillBaseDamage + Mathf.Max(0, normalSkillLevel - 1) * 3;
     }
 
+    /// <summary>Tính sát thương chiêu cuối ở cấp hiện tại.</summary>
     public int GetUltimateSkillDamage()
     {
         return ultimateSkillBaseDamage + Mathf.Max(0, ultimateSkillLevel - 1) * 4;
     }
 
+    /// <summary>Tính số tầng thiêu đốt chiêu cuối gây ra ở cấp hiện tại.</summary>
     public int GetUltimateSkillBurnStacks()
     {
         return ultimateSkillBaseBurnStacks + Mathf.Max(0, ultimateSkillLevel - 1) * 2;
     }
 
+    /// <summary>Nâng cấp kỹ năng thường để tăng sát thương cho những lần dùng sau.</summary>
     public void UpgradeNormalSkill()
     {
         normalSkillLevel = Mathf.Max(1, normalSkillLevel) + 1;
         Debug.Log($"[GameManager] Nâng cấp Kỹ năng Thường lên Cấp {normalSkillLevel}: Gây {GetNormalSkillDamage()} sát thương!");
     }
 
+    /// <summary>Nâng cấp chiêu cuối để tăng sát thương và số tầng thiêu đốt.</summary>
     public void UpgradeUltimateSkill()
     {
         ultimateSkillLevel = Mathf.Max(1, ultimateSkillLevel) + 1;
         Debug.Log($"[GameManager] Nâng cấp Kỹ năng Tối thượng lên Cấp {ultimateSkillLevel}: Gây {GetUltimateSkillDamage()} sát thương + {GetUltimateSkillBurnStacks()} Thiêu đốt!");
     }
 
-    public void LoadCombatScene()   => SceneManager.LoadScene("CombatScene");
-    public void LoadStageMapScene() => SceneManager.LoadScene("StageMap");
-    public void LoadForgeScene()    => SceneManager.LoadScene("TheForge");
-    public void LoadMainMenu()      => SceneManager.LoadScene("MainMenu");
-
-    public void OnEnemyDefeated()
-    {
-        CompleteStage(currentStageIndex, playerCurrentHP, out _);
-        LoadStageMapScene();
-    }
-
-    public int CompleteStage(int clearedStage, int remainingHP, out int firstUnlockedSlot)
-    {
-        firstUnlockedSlot = -1;
-        if (clearedStage <= lastClearedStageIndex) return 0;
-
-        int totalStages = GetTotalStages();
-        playerCurrentHP = remainingHP;
-        lastClearedStageIndex = clearedStage;
-        heroMapStageIndex = clearedStage;
-        pendingForgeUpgrades = Mathf.Max(1, pendingForgeUpgrades + 1);
-        cachedForgeRewards.Clear();
-        isRunVictory = clearedStage >= totalStages;
-        if (isRunVictory)
-        {
-            highestUnlockedStageIndex = totalStages;
-            return 0;
-        }
-
-        currentStageIndex = clearedStage + 1;
-        highestUnlockedStageIndex = Mathf.Max(highestUnlockedStageIndex, currentStageIndex);
-        return UnlockOneSlotOnAllDice(out firstUnlockedSlot);
-    }
-
+    /// <summary>Yêu cầu kho xúc xắc chuẩn bị bộ ban đầu và các mặt dự trữ khi cần.</summary>
     public void EnsureDiceBagInitialized()
         => inventory.EnsureDiceBagInitialized();
 
+    /// <summary>Cập nhật danh sách mặt dùng bởi code cũ từ bộ xúc xắc hiện tại.</summary>
     public void SyncLegacyDiceFaceList()
         => inventory.SyncLegacyDiceFaceList();
 
+    /// <summary>Thay mặt ở vị trí được chỉ định trên một viên trong túi.</summary>
     public bool ReplacePlayerDiceFace(int diceIndex, int faceSlotIndex, DiceFaceData newFace)
         => inventory.ReplacePlayerDiceFace(diceIndex, faceSlotIndex, newFace);
 
+    /// <summary>Sau chiến thắng, mở thêm một ô trên mỗi viên còn ô khóa và trả số viên vừa mở.</summary>
     public int UnlockOneSlotOnAllDice(out int firstUnlockedSlotIndex)
         => inventory.UnlockOneSlotOnAllDice(out firstUnlockedSlotIndex);
 
+    /// <summary>Điểm gọi tương thích với code cũ, chuyển sang quy tắc mở ô trên mọi viên.</summary>
     public bool UnlockNextLockedSlot(out int unlockedDieIndex, out int unlockedSlotIndex)
         => inventory.UnlockNextLockedSlot(out unlockedDieIndex, out unlockedSlotIndex);
 
+    /// <summary>Thêm mặt nhận được vào túi dự trữ để có thể trang bị tại xưởng rèn.</summary>
     public void AddFaceToPool(DiceFaceData face)
         => inventory.AddFaceToPool(face);
 
+    /// <summary>Đếm số mặt cùng loại đang trang bị để kiểm tra giới hạn của bộ xúc xắc.</summary>
     public int CountTotalFaceKindAcrossAllDice(DiceSkillKind kind)
         => inventory.CountTotalFaceKindAcrossAllDice(kind);
 
+    /// <summary>Yêu cầu kho kiểm tra giới hạn và gán mặt dự trữ vào ô đã mở.</summary>
     public bool EquipFaceFromPoolToDie(int poolIndex, int dieIndex, int slotIndex, out string errorMessage)
         => inventory.EquipFaceFromPoolToDie(poolIndex, dieIndex, slotIndex, out errorMessage);
 
+    /// <summary>Gộp hai mặt dự trữ phù hợp và nâng cấp các mặt đang trang bị cùng loại, cùng cấp.</summary>
     public bool MergeFacesInPoolAndUpgradeDice(int indexA, int indexB, out DiceFaceData upgradedFace, out int autoUpgradedDiceCount)
         => inventory.MergeFacesInPoolAndUpgradeDice(indexA, indexB, out upgradedFace, out autoUpgradedDiceCount);
 
+    /// <summary>Gọi cơ chế gộp mặt khi bên gọi chỉ cần biết mặt mới được tạo.</summary>
     public bool MergeFacesInPool(int indexA, int indexB, out DiceFaceData upgradedFace)
         => inventory.MergeFacesInPool(indexA, indexB, out upgradedFace);
 }

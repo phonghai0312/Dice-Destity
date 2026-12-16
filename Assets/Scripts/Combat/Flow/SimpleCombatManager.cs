@@ -103,32 +103,12 @@ public partial class SimpleCombatManager : MonoBehaviour
     private Button normalSkillButton;
     private Button ultimateSkillButton;
 
-    private void EnsureDiceSpritesLoaded()
-    {
-#if UNITY_EDITOR
-        if (diceFaceAttackSprite == null)
-            diceFaceAttackSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Attack.png");
-        if (diceFaceShieldSprite == null)
-            diceFaceShieldSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Shield.png");
-        if (diceFacePoisonSprite == null)
-            diceFacePoisonSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Poison.png");
-        if (diceFaceFireSprite == null)
-            diceFaceFireSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Fire.png");
-        if (diceFaceEnergySprite == null)
-            diceFaceEnergySprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Energy.png");
-        if (diceFaceHealSprite == null)
-            diceFaceHealSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Heal.png");
-        if (diceFaceLightningSprite == null)
-            diceFaceLightningSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Lightning.png");
-        if (diceFaceBlankSprite == null)
-            diceFaceBlankSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Dice/Faces/Dice_Face_Blank.png");
-#endif
-    }
+    /// <summary>Khi vào trận, nối các nhân vật với giao diện, nạp dữ liệu ải rồi bắt đầu hiệp đầu tiên.</summary>
     private void Start()
     {
-        GameManager.ResolveInstance();
-        EnsureDiceSpritesLoaded();
-        tmpType = System.Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro");
+        GameManager.ResolveInstance();// đảm báo truy cập đến tiến trình chơi
+        EnsureDiceSpritesLoaded();//-> nạp hình ảnh xúc xắc
+        tmpType = System.Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro");//-> cập nhật chữ
 
         if (Camera.main != null && Camera.main.GetComponent<CameraShake>() == null)
         {
@@ -183,6 +163,7 @@ public partial class SimpleCombatManager : MonoBehaviour
         StartCoroutine(BeginRoundCoroutine());
     }
 
+    /// <summary>Mỗi khung hình, kiểm tra phím Z, 1 và 2 khi người chơi được phép hành động.</summary>
     private void Update()
     {
         if (SettingsModalUI.IsAnyModalOpen) return;
@@ -206,286 +187,10 @@ public partial class SimpleCombatManager : MonoBehaviour
     }
 
     // =========================================================================
-    // 2. KHỞI TẠO DỮ LIỆU MÀN CHƠI & UI ĐỘNG
-    // =========================================================================
-
-    private void LoadStageData()
-    {
-        GameManager gm = GameManager.ResolveInstance();
-        if (gm != null)
-        {
-            gm.EnsureDiceBagInitialized();
-            currentStage = Mathf.Max(1, gm.currentStageIndex);
-
-            normalSkillBaseCost = GameManager.Instance.normalSkillBaseCost;
-            normalSkillDamage = GameManager.Instance.GetNormalSkillDamage();
-            ultimateSkillBaseCost = GameManager.Instance.ultimateSkillBaseCost;
-            ultimateSkillDamage = GameManager.Instance.GetUltimateSkillDamage();
-            ultimateSkillBurnStacks = GameManager.Instance.GetUltimateSkillBurnStacks();
-
-            if (GameManager.Instance.stageEnemies != null &&
-                currentStage - 1 < GameManager.Instance.stageEnemies.Length)
-            {
-                currentEnemyData = GameManager.Instance.stageEnemies[currentStage - 1];
-            }
-        }
-        else
-        {
-            currentStage = 1;
-            currentEnemyData = null;
-        }
-
-        string displayEnemyName = currentStage == 3 ? "Minotaur Boss" : (currentStage == 2 ? "Armored Orc" : "Goblin Scout");
-        int canonicalEnemyHP = currentStage == 3 ? 60 : (currentStage == 2 ? 35 : 20);
-        int startingShield = currentStage == 2 ? 5 : 0;
-
-        if (currentEnemyData != null)
-        {
-            if (!string.IsNullOrWhiteSpace(currentEnemyData.enemyName))
-            {
-                displayEnemyName = currentEnemyData.enemyName;
-            }
-            currentEnemyData.GetCanonicalStats(currentStage, out canonicalEnemyHP, out startingShield);
-
-            if (backgroundImage != null && currentEnemyData.backgroundSprite != null)
-                backgroundImage.sprite = currentEnemyData.backgroundSprite;
-            if (enemyPortraitImage != null && currentEnemyData.enemySprite != null)
-                enemyPortraitImage.sprite = currentEnemyData.enemySprite;
-        }
-
-        if (enemyEntity != null)
-        {
-            enemyEntity.maxHP = canonicalEnemyHP;
-            enemyEntity.Initialize(currentEnemyData);
-            enemyEntity.SetHP(canonicalEnemyHP, canonicalEnemyHP);
-            if (startingShield > enemyEntity.CurrentShield)
-            {
-                enemyEntity.AddShield(startingShield - enemyEntity.CurrentShield);
-            }
-        }
-
-        if (enemyNameLabel != null)
-        {
-            SetTMPText(enemyNameLabel, $"{displayEnemyName.ToUpper()} (ẢI {currentStage}/3)");
-        }
-
-        // Khởi tạo chỉ số Hiệp Sĩ (giữ lượng HP hiện tại xuyên suốt hành trình)
-        if (playerEntity != null)
-        {
-            int maxHP = GameManager.Instance != null ? GameManager.Instance.playerMaxHP : 70;
-            int curHP = GameManager.Instance != null && GameManager.Instance.playerCurrentHP > 0
-                ? GameManager.Instance.playerCurrentHP
-                : maxHP;
-
-            playerEntity.maxHP = maxHP;
-            playerEntity.Initialize(null);
-            playerEntity.SetHP(Mathf.Clamp(curHP, 1, maxHP), maxHP);
-        }
-
-        UpdateStageProgressUI();
-        AudioManager.ResolveInstance().PlayCombatBgmForStage(currentStage, gm != null ? gm.GetTotalStages() : 3);
-    }
-
-    private void EnsureDropTargetsConfigured()
-    {
-        if (enemyEntity != null)
-        {
-            EnsureDropTargetOnObject(enemyEntity.gameObject, DropTarget.TargetType.Enemy);
-        }
-        if (enemyPortraitImage != null)
-        {
-            EnsureDropTargetOnObject(enemyPortraitImage.gameObject, DropTarget.TargetType.Enemy);
-        }
-
-        if (playerEntity != null)
-        {
-            EnsureDropTargetOnObject(playerEntity.gameObject, DropTarget.TargetType.Player);
-        }
-        if (playerPortraitImage != null)
-        {
-            EnsureDropTargetOnObject(playerPortraitImage.gameObject, DropTarget.TargetType.Player);
-        }
-    }
-
-    private void EnsureDropTargetOnObject(GameObject targetObj, DropTarget.TargetType type)
-    {
-        if (targetObj == null) return;
-        DropTarget dt = targetObj.GetComponent<DropTarget>();
-        if (dt == null) dt = targetObj.AddComponent<DropTarget>();
-        dt.targetType = type;
-        dt.combatManager = this;
-    }
-
-    private void RegisterEntityEvents()
-    {
-        if (playerEntity != null)
-        {
-            playerEntity.OnHPChanged += (current, max) =>
-            {
-                UpdateHPBar(playerHPFill, current, max);
-                UpdateHPLabel(playerHPLabel, current, max);
-                RefreshEntityStatusDisplay(playerEntity, playerStatusLabel);
-                if (GameManager.Instance != null)
-                {
-                    GameManager.Instance.playerCurrentHP = current;
-                }
-                if (current <= 0 && !combatEnded)
-                {
-                    StartCoroutine(HandlePlayerDefeated());
-                }
-            };
-
-            playerEntity.OnDamageTaken += (dmg) =>
-            {
-                SpawnFloatingText(playerEntity.transform, dmg, false);
-                if (playerPortraitImage != null)
-                {
-                    CharacterSpriteAnimator pAnim = playerPortraitImage.GetComponent<CharacterSpriteAnimator>();
-                    if (pAnim != null) pAnim.PlayTakeDamage();
-                }
-                if (CameraShake.Instance != null) CameraShake.Instance.Shake(0.22f, 9f);
-            };
-
-            playerEntity.OnHealed += (healAmount) =>
-            {
-                SpawnCustomFloatingText(playerEntity.transform, $"+{healAmount} HP", new Color(0.25f, 0.98f, 0.5f));
-            };
-
-            playerEntity.OnShieldChanged += (shield) =>
-            {
-                RefreshEntityStatusDisplay(playerEntity, playerStatusLabel);
-            };
-
-            playerEntity.OnEnergyChanged += (curEnergy, maxEnergy) =>
-            {
-                UpdateCharacterSkillsUI();
-                RefreshEntityStatusDisplay(playerEntity, playerStatusLabel);
-            };
-
-            playerEntity.OnStatusChanged += () =>
-            {
-                RefreshEntityStatusDisplay(playerEntity, playerStatusLabel);
-                UpdateCharacterSkillsUI();
-            };
-        }
-
-        if (enemyEntity != null)
-        {
-            enemyEntity.OnHPChanged += (current, max) =>
-            {
-                UpdateHPBar(enemyHPFill, current, max);
-                UpdateHPLabel(enemyHPLabel, current, max);
-                RefreshEntityStatusDisplay(enemyEntity, enemyStatusLabel);
-                if (current <= 0 && !combatEnded)
-                {
-                    StartCoroutine(HandleEnemyDefeated());
-                }
-            };
-
-            enemyEntity.OnDamageTaken += (dmg) =>
-            {
-                SpawnFloatingText(enemyEntity.transform, dmg, false);
-                if (enemyPortraitImage != null)
-                {
-                    CharacterSpriteAnimator eAnim = enemyPortraitImage.GetComponent<CharacterSpriteAnimator>();
-                    if (eAnim != null) eAnim.PlayTakeDamage();
-                }
-                if (CameraShake.Instance != null) CameraShake.Instance.Shake(0.22f, 9f);
-            };
-
-            enemyEntity.OnHealed += (healAmount) =>
-            {
-                SpawnCustomFloatingText(enemyEntity.transform, $"+{healAmount} HP", new Color(0.25f, 0.98f, 0.5f));
-            };
-
-            enemyEntity.OnShieldChanged += (shield) =>
-            {
-                RefreshEntityStatusDisplay(enemyEntity, enemyStatusLabel);
-            };
-
-            enemyEntity.OnStatusChanged += () =>
-            {
-                RefreshEntityStatusDisplay(enemyEntity, enemyStatusLabel);
-                UpdateEnemyIntentUI();
-            };
-        }
-    }
-
-    private void SetupDiceSlots()
-    {
-        tray.Initialize(diceSlots.Count);
-        slotBaseColors.Clear();
-
-        for (int i = 0; i < diceSlots.Count; i++)
-        {
-            GameObject slotObj = diceSlots[i];
-            if (slotObj == null)
-            {
-                slotBaseColors.Add(Color.white);
-                continue;
-            }
-
-            Image img = slotObj.GetComponent<Image>();
-            slotBaseColors.Add(img != null ? img.color : Color.white);
-
-            DraggableDice drag = slotObj.GetComponent<DraggableDice>();
-            if (drag == null) drag = slotObj.AddComponent<DraggableDice>();
-            drag.combatManager = this;
-            drag.slotIndex = i;
-
-            int capturedIndex = i;
-            Button btn = slotObj.GetComponent<Button>();
-            if (btn != null)
-            {
-                btn.onClick.RemoveAllListeners();
-                btn.onClick.AddListener(() => OnDiceSlotLeftClicked(capturedIndex));
-            }
-        }
-    }
-
-    private void SetupActionButtons()
-    {
-        if (endTurnButton != null)
-        {
-            endTurnButton.onClick.RemoveAllListeners();
-            endTurnButton.onClick.AddListener(() =>
-            {
-                if (!isAnimating && !combatEnded && currentPhase == CombatPhase.PlayerAction)
-                {
-                    StartCoroutine(ExecuteEndTurnSequence());
-                }
-            });
-        }
-
-        if (rerollButton != null)
-        {
-            rerollButton.onClick.RemoveAllListeners();
-            rerollButton.onClick.AddListener(() =>
-            {
-                if (!isAnimating && !combatEnded && currentPhase == CombatPhase.PlayerAction)
-                {
-                    StartCoroutine(AnimateReroll());
-                }
-            });
-        }
-
-        if (undoButton != null)
-        {
-            undoButton.onClick.RemoveAllListeners();
-            undoButton.onClick.AddListener(() =>
-            {
-                if (!isAnimating && !combatEnded && currentPhase == CombatPhase.PlayerAction)
-                {
-                    UndoLastDiceAction();
-                }
-            });
-        }
-    }
-
-    // =========================================================================
     // 5. MÁY TRẠNG THÁI 5 PHA (5-PHASE TURN STATE MACHINE)
     // =========================================================================
 
+    /// <summary>Mở hiệp mới, chọn chiêu báo trước của quái rồi chờ gieo xong mới cho người chơi hành động. Nếu hiệp sĩ bị choáng, chuyển sang lượt quái.</summary>
     private IEnumerator BeginRoundCoroutine()
     {
         if (combatEnded) yield break;
@@ -529,6 +234,7 @@ public partial class SimpleCombatManager : MonoBehaviour
         UpdateControlButtonsUI();
     }
 
+    /// <summary>Cho các ô cần gieo chạy hiệu ứng, lấy kết quả từ bộ xúc xắc của người chơi rồi hiển thị mặt vừa ra.</summary>
     private IEnumerator RollAllDiceCoroutine(bool onlySelectedOrUnused)
     {
         List<int> indicesToRoll = tray.PrepareRoll(onlySelectedOrUnused);
@@ -583,6 +289,7 @@ public partial class SimpleCombatManager : MonoBehaviour
         RefreshDiceSlotVisuals();
     }
 
+    /// <summary>Khi bấm kết thúc lượt, dùng lần lượt các viên đã chọn trước khi nhường lượt cho quái.</summary>
     private IEnumerator ExecuteEndTurnSequence()
     {
         if (enemyEntity == null || playerEntity == null || combatEnded) yield break;
@@ -619,6 +326,7 @@ public partial class SimpleCombatManager : MonoBehaviour
         yield return StartCoroutine(ExecuteEnemyAndRoundEndCoroutine());
     }
 
+    /// <summary>Đóng lịch sử Undo, cho quái hành động nếu còn tỉnh, rồi xử lý độc và thiêu đốt trước hiệp kế tiếp.</summary>
     private IEnumerator ExecuteEnemyAndRoundEndCoroutine()
     {
         // 4. Pha Quái Hành Động (EnemyExecution)
@@ -682,6 +390,7 @@ public partial class SimpleCombatManager : MonoBehaviour
         StartCoroutine(BeginRoundCoroutine());
     }
 
+    /// <summary>Phát hoạt ảnh tương ứng với chiêu đã dự báo và gọi xử lý tác dụng của chiêu.</summary>
     private IEnumerator PlayEnemyIntentAnimationAndExecute()
     {
         CharacterSpriteAnimator eAnim = enemyPortraitImage != null
@@ -728,72 +437,17 @@ public partial class SimpleCombatManager : MonoBehaviour
             }
         }
 
-        ExecuteCurrentEnemyIntent();
+        EnemyIntentExecutor.Execute(currentEnemyIntent, enemyEntity, playerEntity, SpawnCustomFloatingText);
         yield return new WaitForSeconds(0.62f);
     }
 
-    private void ExecuteCurrentEnemyIntent()
-    {
-        if (enemyEntity == null || playerEntity == null) return;
-
-        switch (currentEnemyIntent.intentType)
-        {
-            case EnemyIntentType.Attack:
-            {
-                int dmg = enemyEntity.CalculateOutgoingDamage(currentEnemyIntent.primaryValue);
-                playerEntity.TakeDamage(dmg);
-                break;
-            }
-            case EnemyIntentType.Defend:
-            {
-                enemyEntity.AddShield(currentEnemyIntent.primaryValue);
-                SpawnCustomFloatingText(enemyEntity.transform, $"+{currentEnemyIntent.primaryValue} DỰNG GIÁP", new Color(0.4f, 0.82f, 1f));
-                break;
-            }
-            case EnemyIntentType.AttackAndPoison:
-            {
-                int dmg = enemyEntity.CalculateOutgoingDamage(currentEnemyIntent.primaryValue);
-                playerEntity.TakeDamage(dmg);
-                playerEntity.AddPoison(currentEnemyIntent.secondaryValue);
-                SpawnCustomFloatingText(playerEntity.transform, $"+{currentEnemyIntent.secondaryValue} TRÚNG ĐỘC", new Color(0.75f, 0.35f, 0.98f));
-                break;
-            }
-            case EnemyIntentType.ChargeBuffAttack:
-            {
-                enemyEntity.AddBonusAttack(currentEnemyIntent.primaryValue);
-                SpawnCustomFloatingText(enemyEntity.transform, $"CUỒNG NỘ +{currentEnemyIntent.primaryValue} CÔNG!", new Color(1f, 0.5f, 0.2f));
-                break;
-            }
-            case EnemyIntentType.AttackAndHeal:
-            {
-                int dmg = enemyEntity.CalculateOutgoingDamage(currentEnemyIntent.primaryValue);
-                playerEntity.TakeDamage(dmg);
-                int actualHealed = enemyEntity.Heal(currentEnemyIntent.secondaryValue);
-                if (enemyEntity.BurnStacks > 0)
-                {
-                    SpawnCustomFloatingText(enemyEntity.transform, $"BỎNG LỬA (HỒI -50%: +{actualHealed} HP)", new Color(1f, 0.5f, 0.15f));
-                }
-                break;
-            }
-            case EnemyIntentType.DetonatePoison:
-            {
-                int stacks = playerEntity.PoisonStacks;
-                // Nếu người chơi đã kịp thời dùng Purify giải độc ở lượt trước, chiêu nổ độc mất tác dụng và chỉ gây 2 sát thương cào cấu
-                int burstDmg = stacks > 0 ? Mathf.Max(4, Mathf.RoundToInt(stacks * 2f)) : 2;
-                playerEntity.TakeDirectDamage(burstDmg);
-                playerEntity.ClearPoison();
-                SpawnCustomFloatingText(playerEntity.transform, $"CHÉM KÍCH NỔ ĐỘC -{burstDmg}!", new Color(0.85f, 0.2f, 0.95f));
-                if (CameraShake.Instance != null) CameraShake.Instance.Shake(0.35f, 15f);
-                break;
-            }
-        }
-    }
-
+    /// <summary>Cho thanh kỹ năng biết lúc nào người chơi có thể bấm dùng chiêu.</summary>
     public bool CanPlayerCastCharacterSkills()
     {
         return !isAnimating && !combatEnded && currentPhase == CombatPhase.PlayerAction;
     }
 
+    /// <summary>Khi quái hết máu, khóa thao tác, ghi nhận kết quả ải và mở bảng chiến thắng.</summary>
     private IEnumerator HandleEnemyDefeated()
     {
         if (combatEnded) yield break;
@@ -850,9 +504,10 @@ public partial class SimpleCombatManager : MonoBehaviour
         }
 
         if (gm != null) gm.LoadStageMapScene();
-        else UnityEngine.SceneManagement.SceneManager.LoadScene("StageMap");
+        else UnityEngine.SceneManagement.SceneManager.LoadScene(GameScenes.StageMap);
     }
 
+    /// <summary>Khi hiệp sĩ hết máu, dừng vòng đấu và hiển thị kết quả thua.</summary>
     private IEnumerator HandlePlayerDefeated()
     {
         if (combatEnded) yield break;

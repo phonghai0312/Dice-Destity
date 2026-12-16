@@ -25,7 +25,7 @@ NV1–NV4 là vị trí để điền tên thành viên. Các đường dẫn tr
 | Người | Phạm vi | File hoặc thư mục chính | Chạy thử để nghiệm thu |
 |---|---|---|---|
 | NV1 | Tiến trình, bản đồ, menu và âm thanh | Run/GameBootstrap.cs, Run/GameManager.cs, Audio/AudioManager.cs, Menus/, StageMap/ | Bắt đầu lượt mới, qua ải, mở bản đồ, vào ải tiếp theo. Kiểm tra pause và cài đặt âm lượng. |
-| NV2 | Luật chiến đấu, lượt đánh và quái | Combat/Flow/SimpleCombatManager.cs, Combat/Flow/CombatController.cs, Combat/Entities/BattleEntity.cs, Dice/Actions/, Combat/History/CommandManager.cs, Combat/Enemies/EnemyData.cs | Chạy một trận thắng và một trận thua. Đối chiếu máu, giáp và hiệu ứng với kết quả hiển thị. |
+| NV2 | Luật chiến đấu, lượt đánh và quái | Combat/Flow/SimpleCombatManager.cs, Combat/Flow/CombatController.cs, Combat/Entities/BattleEntity.cs, Combat/Actions/Dice/, Combat/History/CommandManager.cs, Combat/Enemies/EnemyData.cs | Chạy một trận thắng và một trận thua. Đối chiếu máu, giáp và hiệu ứng với kết quả hiển thị. |
 | NV3 | Dữ liệu xúc xắc, bộ mặt, nâng cấp và lò rèn | Dice/Model/, Forge/, Dice/View/DiceCodexModalUI.cs, Forge/View/ForgeAnimator.cs | Mở khóa ô, trang bị và ghép mặt trong Forge. Vào trận kế tiếp để kiểm tra bộ xúc xắc đã nâng cấp. |
 | NV4 | Thao tác trong trận, HUD và phản hồi hình ảnh | Combat/View/, Dice/View/DiceVisual.cs, Combat/Input/DraggableDice.cs, Combat/Input/DropTarget.cs, Combat/Effects/CameraShake.cs, Combat/Effects/Character/CharacterSpriteAnimator.cs, Debug/GameJuiceTest.cs | Kéo thả xúc xắc, dùng kỹ năng, kiểm tra HUD, hiệu ứng và nút trên màn hình kết quả. |
 

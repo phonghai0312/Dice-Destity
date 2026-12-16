@@ -74,6 +74,7 @@ internal static class EnemyIntentSelector
         return cycle[zeroBasedTurn % cycle.Length];
     }
 
+    /// <summary>Trả về thứ tự các chiêu mặc định khi quái không có chu kỳ riêng.</summary>
     public static EnemyIntentStep[] GetDefaultCycleForStage(int stageIndex, string nameHint = "")
     {
         string lower = (nameHint ?? string.Empty).ToLowerInvariant();

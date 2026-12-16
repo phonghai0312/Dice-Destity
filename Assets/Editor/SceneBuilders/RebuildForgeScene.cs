@@ -27,7 +27,7 @@ public class RebuildForgeScene
         ColorUtility.TryParseHtmlString("#9a8a75", out cMuted);
         ColorUtility.TryParseHtmlString("#a81c1c", out cPrimary);
 
-        Scene s = EditorSceneManager.OpenScene("Assets/Scenes/TheForge.unity");
+        Scene s = EditorSceneManager.OpenScene(GameScenes.ForgePath);
         
         // Canvas
         GameObject cvGo = GameObject.Find("Canvas");
